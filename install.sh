@@ -13,6 +13,7 @@ fi
 echo "→ Ağ Süzgeci kuruluyor…"
 if command -v brew >/dev/null 2>&1; then
   if brew list --formula suzgec >/dev/null 2>&1; then
+    brew update --quiet || true   # tap'i tazele, yoksa eski sürüm görünür
     brew upgrade yusuf44777/suzgec/suzgec || true
   else
     brew install yusuf44777/suzgec/suzgec

@@ -76,8 +76,8 @@ LinkedIn otomatik gezinen bot ve eklentileri yasaklıyor; bunları kullanan hesa
 ## Güncelleme ve kaldırma
 
 ```
-brew upgrade suzgec     # güncelle
-brew uninstall suzgec   # kaldır (verilerin ~/.suzgec klasöründe kalır)
+brew update && brew upgrade suzgec   # güncelle (önce brew update, yoksa eski sürüm görünür)
+brew uninstall suzgec                # kaldır (verilerin ~/.suzgec klasöründe kalır)
 ```
 
 ## Geliştirme

@@ -38,7 +38,7 @@ suzgec kontrol    # kurulumu kontrol et
 
 | Yöntem | Ne zaman | Nasıl çalışır |
 |---|---|---|
-| **Ortak bağlantılarla** (varsayılan) | Ağ sahibi bağlantı listesini gizlemişse | Arama senin 2. derece ağında yapılır. LinkedIn ortak bağlantıları her zaman gösterir; araç her kartın "ortak bağlantı" satırını okur ve ağ sahibinin geçtiği kişileri ✓ ile işaretleyip öne alır. Link gerekmez. |
+| **Ortak bağlantılarla** (varsayılan) | Ağ sahibi bağlantı listesini gizlemişse | Sen ağ sahibine bağlı olduğun için onun bağlantıları senin 2. derece ağındadır. Arama orada yapılır; LinkedIn ortak bağlantıları her zaman gösterir. Araç her kartın "ortak bağlantı" satırını okur: ağ sahibi geçiyorsa ✓, geçmediği kesinse ✗ (sıralamaya girmez), "ve N diğer" yüzünden belli değilse ?. "?" olanları Sonuçlar'da **D** ile tek sayfayla doğrularsın. Link gerekmez. |
 | **Bağlantı listesiyle** | Liste açıksa | Ağ sahibinin profilinde bağlantı sayısına tıkla, açılan sayfanın linkini yapıştır. Aramalar yalnızca onun bağlantılarında yapılır. |
 
 Sonra arayüz seni beş adımda götürür: **Profil → Temalar → Arama → Sonuçlar → Mesaj**.

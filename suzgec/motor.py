@@ -60,7 +60,8 @@ VARSAYILAN_AYAR = {
     "max_secim": 5,
     "tema_sayisi": 4,
     "kisi_limiti": 2,
-    "yontem": "ortak",          # "ortak": 2. derece ağ + ortak bağlantılar · "liste": ağ sahibinin bağlantı listesi
+    "yontem": "ortak",
+    "yalniz_ag": True,          # "ortak": 2. derece ağ + ortak bağlantılar · "liste": ağ sahibinin bağlantı listesi
     "baglanti_url_ortak": "",   # boşsa IKINCI_DERECE_URL kullanılır
 }
 
@@ -145,6 +146,7 @@ def oturum_oku() -> dict | None:
         return None
     for s in d.get("sayfalar", []):
         s["linkler"] = set(s.get("linkler", []))
+        s["ortak_linkler"] = set(s.get("ortak_linkler", []))
     return d
 
 
@@ -227,8 +229,21 @@ def profil_url(href: str) -> str:
     return f"https://www.linkedin.com/in/{m[1]}" if m else ""
 
 
+def ortak_link_url(href: str) -> str:
+    """Kartlardaki "ortak bağlantı" linki: o kişinin bağlantıları içinde senin 1. derecelerin (connectionOf filtresi)."""
+    href = (href or "").strip()
+    if "connectionof" not in href.lower():
+        return ""
+    u = urllib.parse.urljoin("https://www.linkedin.com/", href)
+    p = urllib.parse.urlsplit(u)
+    if not p.netloc.endswith("linkedin.com") or not p.path.startswith("/search/results/people"):
+        return ""
+    return urllib.parse.urlunsplit(("https", "www.linkedin.com", p.path, p.query, ""))
+
+
 class _Duzlestir(HTMLParser):
-    """Kopyalanan sayfa HTML'ini sade metne çevirir; profil linklerini [[url]] olarak işaretler."""
+    """Kopyalanan sayfa HTML'ini sade metne çevirir; profil linklerini [[url]], ortak bağlantı linklerini
+    [[ortak:url]] olarak işaretler."""
 
     ATLA = {"script", "style", "svg", "noscript", "template", "head"}
     BLOK = {"div", "li", "p", "br", "h1", "h2", "h3", "h4", "section", "article", "ul", "tr", "button"}
@@ -237,6 +252,9 @@ class _Duzlestir(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parca, self.atla, self.link, self.linkler = [], 0, None, set()
+        self.ortak_linkler: set[str] = set()
+        self.link_adlari: list[tuple[str, str]] = []  # (profil linki, linkin kendi yazısı)
+        self._link_yazi: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         if tag in self.ATLA:
@@ -245,16 +263,25 @@ class _Duzlestir(HTMLParser):
         if tag in self.BLOK:
             self.parca.append("\n")
         if tag == "a":
-            u = profil_url(dict(attrs).get("href") or "")
+            href = dict(attrs).get("href") or ""
+            u = profil_url(href)
             if u:
                 self.link = u
                 self.linkler.add(u)
+                self._link_yazi = []
+            elif o := ortak_link_url(href):
+                self.link = f"ortak:{o}"
+                self.ortak_linkler.add(o)
 
     def handle_endtag(self, tag):
         if tag in self.ATLA:
             self.atla = max(0, self.atla - 1)
             return
         if tag == "a" and self.link:
+            if not self.link.startswith("ortak:"):
+                yazi = " ".join("".join(self._link_yazi).split())
+                if yazi:
+                    self.link_adlari.append((self.link, yazi))
             self.parca.append(f" [[{self.link}]]\n")
             self.link = None
         if tag in self.BLOK:
@@ -265,15 +292,19 @@ class _Duzlestir(HTMLParser):
     def handle_data(self, data):
         if not self.atla:
             self.parca.append(data)
+            if self.link:
+                self._link_yazi.append(data)
 
 
 def sayfa_hazirla(html: str, metin: str) -> dict:
     """Pano ya da dosya içeriğinden {metin, linkler, ozet} üretir."""
     linkler: set[str] = set()
+    ortak_linkler: set[str] = set()
+    link_adlari: list = []
     if html:
         p = _Duzlestir()
         p.feed(html)
-        ham, linkler = "".join(p.parca), p.linkler
+        ham, linkler, ortak_linkler, link_adlari = "".join(p.parca), p.linkler, p.ortak_linkler, p.link_adlari
     else:
         ham = metin
     satirlar, onceki = [], None
@@ -283,7 +314,8 @@ def sayfa_hazirla(html: str, metin: str) -> dict:
             satirlar.append(s)
             onceki = s
     duz = "\n".join(satirlar)
-    return {"metin": duz, "linkler": linkler, "ozet": hashlib.sha1(duz.encode()).hexdigest()}
+    return {"metin": duz, "linkler": linkler, "ortak_linkler": ortak_linkler, "link_adlari": link_adlari,
+            "ozet": hashlib.sha1(duz.encode()).hexdigest()}
 
 
 def sayfa_dosyasi_oku(yol: pathlib.Path) -> dict:
@@ -343,6 +375,56 @@ def ad_eslesir(ag_sahibi: str, isimler: list[str]) -> bool:
     if not parcalar:
         return False
     return any(all(x in norm(i).replace(".", " ").split() for x in parcalar) for i in isimler)
+
+
+def ad_parcalari(ag_sahibi: str) -> str:
+    """Hitapsız ad: "Ayşe Kaya Hoca" → "Ayşe Kaya"."""
+    return " ".join(x for x in ag_sahibi.replace(".", " ").split() if norm(x) not in _UNVANLAR)
+
+
+def ag_durumu(k: dict, ag_sahibi: str, yontem: str = "ortak") -> str:
+    """Kişi ağ sahibinin bağlantısı mı: "evet", "hayir" ya da "?" (kartta görünmüyor, doğrulanabilir)."""
+    if yontem == "liste":
+        return "evet"  # aramalar zaten ağ sahibinin bağlantı listesinde
+    if k.get("dogrulama") in ("evet", "hayir"):
+        return k["dogrulama"]
+    ortak, n = k.get("ortak") or [], int(k.get("ortak_sayi") or 0)
+    if ad_eslesir(ag_sahibi, ortak):
+        return "evet"
+    if ortak and n <= len(ortak):  # kart bütün ortak bağlantıları sayıyor ve ağ sahibi aralarında yok
+        return "hayir"
+    return "?"
+
+
+def dogrulama_url(k: dict, ag_sahibi: str) -> str:
+    """Kişinin ortak bağlantı listesinde ağ sahibini arayan link; kartta ortak link yoksa boş."""
+    link = k.get("ortak_link") or ""
+    if not link:
+        return ""
+    p = urllib.parse.urlsplit(link)
+    q = urllib.parse.parse_qs(p.query, keep_blank_values=True)
+    q["keywords"] = [ad_parcalari(ag_sahibi)]
+    q.pop("page", None)
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q, doseq=True), ""))
+
+
+_SONUC_YOK = ("sonuc bulunamadi", "sonuc yok", "no results found", "no results")
+
+
+def dogrulama_sonucu(sayfa: dict, ag_sahibi: str) -> str | None:
+    """Kopyalanan ortak bağlantı sayfasında ağ sahibi sonuç olarak var mı: "evet", "hayir" ya da None (anlaşılamadı)."""
+    adlar = sayfa.get("link_adlari") or []
+    for _, yazi in adlar:
+        # LinkedIn linkin içine "X'in profilini görüntüle" gibi ekler koyar; ilk satır ya da tamamı ad sayılır
+        if ad_eslesir(ag_sahibi, [yazi]) and len(norm(yazi).split()) <= len(norm(ag_sahibi).split()) + 8:
+            return "evet"
+    sonuc_sayisi = len({u for u, _ in adlar})
+    duz = norm(sayfa["metin"])
+    if any(x in duz for x in _SONUC_YOK):
+        return "hayir"
+    if 0 < sonuc_sayisi < 10:  # filtrelenmiş liste tek sayfaya sığıyor ve ağ sahibi yok
+        return "hayir"
+    return None
 
 
 def arama_url(taban: str, sorgu: str) -> str:
@@ -539,8 +621,9 @@ SEMA_KISILER = {
         "kisiler": _dizi(
             {"ad_soyad": {"type": "string"}, "baslik": {"type": "string"},
              "konum": {"type": "string"}, "url": {"type": "string"},
-             "ortak": {"type": "array", "items": {"type": "string"}}, "ortak_sayi": {"type": "integer"}},
-            ["ad_soyad", "baslik", "konum", "url", "ortak", "ortak_sayi"],
+             "ortak": {"type": "array", "items": {"type": "string"}}, "ortak_sayi": {"type": "integer"},
+             "ortak_link": {"type": "string"}},
+            ["ad_soyad", "baslik", "konum", "url", "ortak", "ortak_sayi", "ortak_link"],
         )
     },
     "required": ["kisiler"],
@@ -605,8 +688,10 @@ def kisileri_cikar(sayfalar: list[dict], ayar: dict, ilerleme=None) -> list[dict
             ilerleme(i, len(parcalar))
         metin = "\n\n=== SAYFA ===\n".join(s["metin"] for s in grup)
         linkler = set().union(*(s["linkler"] for s in grup))
+        ortak_linkler = set().union(*(s.get("ortak_linkler", set()) for s in grup))
         tum = norm(metin)
-        istem = f"""Aşağıdaki metin LinkedIn kişi arama sonuç sayfalarından kopyalandı. Profil linkleri [[...]] içinde.
+        istem = f"""Aşağıdaki metin LinkedIn kişi arama sonuç sayfalarından kopyalandı. Profil linkleri [[...]] içinde, kartlardaki
+"ortak bağlantı" linkleri [[ortak:...]] içinde.
 
 <sayfalar>
 {metin}
@@ -620,8 +705,10 @@ Arama sonucu olan her kişiyi çıkar:
 - ortak: kişinin kartındaki "ortak bağlantı / mutual connection" satırında adı geçen kişiler, yalnızca adları (yoksa boş liste)
 - ortak_sayi: o satırdaki toplam ortak bağlantı sayısı (ör. "A ve 3 diğer ortak bağlantı" → 4, "A and B are mutual connections" → 2;
   satır yoksa 0)
+- ortak_link: kişinin kartındaki [[ortak:...]] linki, "ortak:" öneki olmadan aynen; yoksa boş
 Alma: sayfa menüsü, kopyalayan kişinin kendisi, reklamlar, "LinkedIn Member/Üyesi" gibi gizli isimler. "Ortak bağlantı" satırında
 anılan kişileri ayrı bir sonuç olarak listeleme; onlar yalnızca ilgili kişinin "ortak" alanına girer.
+Aynı kişi birden fazla sayfada ya da kartta geçiyorsa her kartı AYRI satır olarak, kendi ortak bilgisiyle listele; birleştirme.
 Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
         for k in yz_cagir(istem, SEMA_KISILER, ayar).get("kisiler", []):
             ad = " ".join((k.get("ad_soyad") or "").split())
@@ -633,26 +720,39 @@ Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
             if linkler and url not in linkler:  # link sayfada yoksa güvenme
                 url = ""
             anahtar = url or norm(f"{ad}|{k.get('baslik', '')}")
-            if anahtar in goruldu:
+            ortak = [" ".join(o.split()) for o in (k.get("ortak") or [])
+                     if o.strip() and all(x in tum for x in norm(o).split())]  # ortak isimler de sayfada geçmeli
+            ortak_sayi = max(int(k.get("ortak_sayi") or 0), len(ortak))
+            ortak_link = ortak_link_url(k.get("ortak_link", "").removeprefix("ortak:"))
+            if ortak_link not in ortak_linkler:  # link sayfada yoksa güvenme
+                ortak_link = ""
+            if anahtar in goruldu:  # aynı kişinin başka kartı: ortak bilgilerini birleştir
+                eski = next(x for x in kisiler if x["anahtar"] == anahtar)
+                eski["ortak"] += [o for o in ortak if o not in eski["ortak"]]
+                eski["ortak_sayi"] = max(eski["ortak_sayi"], ortak_sayi, len(eski["ortak"]))
+                eski["ortak_link"] = eski["ortak_link"] or ortak_link
                 continue
             goruldu.add(anahtar)
             tema = next((s.get("tema", "") for s in grup
                          if (url and url in s["linkler"]) or norm(ad) in norm(s["metin"])), "")
-            ortak = [" ".join(o.split()) for o in (k.get("ortak") or [])
-                     if o.strip() and all(x in tum for x in norm(o).split())]  # ortak isimler de sayfada geçmeli
-            ortak_sayi = max(int(k.get("ortak_sayi") or 0), len(ortak))
             kisiler.append({"id": len(kisiler) + 1, "ad_soyad": ad, "baslik": k.get("baslik", ""),
                             "konum": k.get("konum", ""), "url": url, "anahtar": anahtar, "tema": tema,
-                            "ortak": ortak, "ortak_sayi": ortak_sayi})
+                            "ortak": ortak, "ortak_sayi": ortak_sayi, "ortak_link": ortak_link})
     return kisiler
 
 
 def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict, ag_sahibi: str = "") -> list[dict]:
-    # Sıralamada isimler gönderilmez (ortak bağlantı isimleri dahil): yalnızca "ağ sahibiyle ortak mı" bilgisi gider.
+    # Sıralamada isimler gönderilmez (ortak bağlantı isimleri dahil): yalnızca "ağ sahibinin bağlantısı mı" bilgisi gider.
     n = ayar["kisi_sayisi"]
+    yontem = ayar.get("yontem", "ortak")
+    durum = {k["id"]: ag_durumu(k, ag_sahibi, yontem) for k in adaylar}
+    if ayar.get("yalniz_ag", True) and any(d != "hayir" for d in durum.values()):
+        adaylar = [k for k in adaylar if durum[k["id"]] != "hayir"]  # ağ sahibinin bağlantısı olmadığı kesin olanlar elenir
+    if not adaylar:
+        return []
     satirlar = "\n".join(
         f"{k['id']} | {kisalt(k['baslik'], 160)} | {kisalt(k['konum'], 40)} | tema: {k['tema']} | "
-        f"ağ sahibiyle ortak: {'evet' if ad_eslesir(ag_sahibi, k.get('ortak', [])) else '?'}"
+        f"ağ sahibinin bağlantısı: {durum[k['id']]}"
         for k in adaylar
     )
     istem = f"""KULLANICI
@@ -660,7 +760,7 @@ def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict, ag_sahibi: 
 İlgi alanları: {', '.join(profil['ilgi_alanlari'])}
 Amacı: {amac}
 
-ADAYLAR (id | başlık | konum | hangi aramada bulundu | ağ sahibi bu kişiyle ortak bağlantı olarak görünüyor mu)
+ADAYLAR (id | başlık | konum | hangi aramada bulundu | ağ sahibinin bağlantısı mı: evet / hayir / ? = henüz bilinmiyor)
 <adaylar>
 {satirlar}
 </adaylar>
@@ -672,8 +772,8 @@ Bu kullanıcı için en değerli en fazla {n} kişiyi seç, en uygundan başlaya
   (ör. "Klinik yapay zekâ ürünlerinin hastanede nasıl benimsendiğini ondan öğrenmek isterim."). Bu cümle ağ sahibine gidecek
   mesaja aynen girecek. Yalnızca verilen başlığa dayan; kişi hakkında verilmeyen bir şey uydurma.
 - soru: Kullanıcı bu kişiyle 15 dakika konuşabilse soracağı somut, kişiye özel ilk soru (Türkçe)
-Tanıştırma ağ sahibi üzerinden istenecek: "ağ sahibiyle ortak: evet" olanlara ulaşmak daha kolay, benzer uygunluktakiler
-arasında bunları öne al. "?" olanları eleme, yalnızca önceliğini biraz düşür.
+Tanıştırma ağ sahibi üzerinden istenecek, bu yüzden yalnızca onun bağlantıları işe yarar: "evet" olanları öne al.
+"?" olanlar doğrulanabilir; gerçekten çok uygunsa seç ama benzer uygunluktaki "evet"lerin arkasına koy.
 Gerçekten uygun kişi azsa daha az döndür; zayıf eşleşmeleri koyma."""
     veri = yz_cagir(istem, SEMA_SIRA, ayar)
     gecerli = {k["id"]: k for k in adaylar}

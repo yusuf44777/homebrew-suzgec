@@ -89,9 +89,14 @@ Yapay zekâ, kopyaladığın sayfalardaki kişileri senin profiline göre sıral
 | **↑ ↓** | Kişiler arasında gez, sağda ayrıntı görünür |
 | **Boşluk** ya da **Enter** | Kişiyi seç ya da seçimi kaldır |
 | **O** | Kişinin profilini tarayıcıda aç (sen bakıyorsun, otomasyon yok) |
+| **D** | Ağ sahibinin bağlantısı mı doğrula (? olanlar için) |
 
 - **Puan**, yapay zekânın bu kişinin sana uygunluğu için tahminidir. Yalnızca başlığa dayanır, mutlaka profile kendin de bak.
-- **Ortak** sütunu: ✓ ağ sahibinin bu kişiyle ortak bağlantın olarak göründüğünü gösterir. Sayı, kartta yazan ortak bağlantı sayısıdır; ağ sahibi adı görünmüyorsa "ve N diğer" içinde olabilir. Emin olmak için **O** ile profili aç.
+- **Ağ** sütunu, kişinin ağ sahibinin bağlantısı olup olmadığını gösterir. Tanıştırma ancak onun bağlantılarına istenebilir:
+  - **✓** bağlantısı: kartta ortak bağlantı olarak adı geçiyor ya da doğruladın.
+  - **✗** bağlantısı değil: kart bütün ortak bağlantıları sayıyor ve ağ sahibi aralarında yok, ya da doğrulama öyle çıktı. Bunlar sıralamaya hiç girmez, seçilemez.
+  - **?** belli değil: kart "A, B ve 5 diğer" diyor, ağ sahibi o 5 kişinin içinde olabilir. **D** ile doğrula.
+- **D · Doğrula:** kişinin ortak bağlantılar sayfası, arama kutusunda ağ sahibinin adıyla tarayıcında açılır. Sayfa yüklenince **Cmd+A, Cmd+C** yap; araç ağ sahibi listede mi diye bakar ve ✓ ya da ✗ koyar. İmleç belli olan birindeyse D sıradaki "?"e geçer. Her doğrulama tek sayfa, LinkedIn'e otomatik istek yok.
 - **Diğer** sütunu bu kişiyi kaç kullanıcının daha seçtiğini gösterir. ⚠ varsa ağ sahibine tek bir ortak tanıştırma önermek daha iyi olur.
 - En fazla 5 kişi seçebilirsin (Ayarlar'dan değişir). Ağ sahibinin zamanı sınırlı.
 """,
@@ -131,10 +136,10 @@ Oturum her adımda kaydedilir. Uygulamayı kapatıp açtığında devam etmek is
 
 1. **Profil:** PDF'in Mac'in kendi PDF okuyucusuyla bilgisayarında metne çevrilir (CV de öyle). Yapay zekâ bundan özet, ilgi alanları ve arama temaları çıkarır.
 2. **Arama:** Her tema için hazır bir LinkedIn arama linki üretilir: senin 2. derece ağın (ya da ağ sahibinin bağlantı listesi) + anahtar kelimeler. Link **senin tarayıcında** açılır.
-   Bağlantı listesi gizli olsa bile **ortak bağlantılar her zaman görünür**: araç her kartın "ortak bağlantı" satırını okur ve ağ sahibinin geçtiği kişileri ✓ ile işaretler.
+   Bağlantı listesi gizli olsa bile **ortak bağlantılar her zaman görünür**. Sen ağ sahibine bağlı olduğun için onun bağlantıları senin 2. derecendedir; araç her kartın "ortak bağlantı" satırını okur: ağ sahibi geçiyorsa ✓, kart bütün ortakları sayıp onu saymıyorsa ✗, "ve N diğer" diyorsa ?. "?" olanları Sonuçlar'da **D** ile tek sayfayla doğrularsın.
 3. **Toplama:** Sen sayfayı kopyalarsın. Araç panodaki HTML'den metni ve profil linklerini çıkarır.
 4. **Ayıklama:** Yapay zekâ sayfalardaki kişileri listeler. Her kişi doğrulanır: ismi sayfada gerçekten geçmeli, linki sayfada gerçekten bulunmalı. Uydurma kişi giremez.
-5. **Sıralama:** Yapay zekâ kişileri senin profiline göre puanlar. Bu adımda **isimler gönderilmez**, yalnızca başlık ve konum gider.
+5. **Sıralama:** Ağ sahibinin bağlantısı olmadığı kesin olanlar (✗) elenir. Yapay zekâ kalanları senin profiline göre puanlar, ✓ olanları öne alır. Bu adımda **isimler gönderilmez**, yalnızca başlık ve konum gider.
 6. **Mesaj:** Seçtiklerin için tanıştırma isteği ve görüşme soruları hazırlanır.
 
 ### Yapay zekâ: Claude ya da ChatGPT
@@ -166,7 +171,7 @@ ChatGPT kullanıyorsan: ChatGPT ayarlarında *Veri kontrolleri → Modeli herkes
 |---|---|---|
 | Temalar | Boşluk / Enter / A / Del | Aç-kapat / düzenle / ekle / sil |
 | Arama | Enter / N / F | Tarayıcıda aç / sonraki arama / dosyadan ekle |
-| Sonuçlar | Boşluk / O | Seç / profili aç |
+| Sonuçlar | Boşluk / O / D | Seç / profili aç / ağ sahibinin bağlantısı mı doğrula |
 
 Mac'te F tuşları için **fn** tuşuna basman gerekebilir. Fare de çalışır.
 """,
@@ -249,6 +254,7 @@ class SonucTablosu(DataTable):
     BINDINGS = [
         Binding("space", "app.secim_degistir", "Seç"),
         Binding("o", "app.profil_ac", "Profili aç"),
+        Binding("d", "app.dogrula", "Ağda mı? doğrula"),
     ]
 
 
@@ -681,8 +687,11 @@ class AgSuzgeci(App):
         if not self.deneme:
             m.oturum_kaydet(self.durum)
 
-    def bildir(self, mesaj: str, seviye: str = "information", baslik: str = ""):
-        self.notify(mesaj, title=baslik, severity=seviye, markup=False)
+    def bildir(self, mesaj: str, seviye: str = "information", baslik: str = "", sure: float | None = None):
+        if sure:
+            self.notify(mesaj, title=baslik, severity=seviye, markup=False, timeout=sure)
+        else:
+            self.notify(mesaj, title=baslik, severity=seviye, markup=False)
 
     # ------------------------------------------------------------ düzen
 
@@ -771,6 +780,7 @@ class AgSuzgeci(App):
             with Horizontal(classes="butonlar"):
                 yield Button("Seç / kaldır", id="sec")
                 yield Button("Profili tarayıcıda aç", id="profil-ac")
+                yield Button("Ağda mı? Doğrula", id="dogrula")
                 yield Button("Yeniden sırala", id="yeniden")
                 yield Button("Mesajı hazırla →", id="mesaja", variant="success")
 
@@ -797,7 +807,7 @@ class AgSuzgeci(App):
         for tablo, kolonlar in (
             ("#tema-tablo", [("", "a"), ("Tema", "ad"), ("Sorgu", "sorgu"), ("Neden", "neden")]),
             ("#arama-tablo", [("", "aktif"), ("Arama", "ad"), ("Sayfa", "sayfa"), ("Profil linki", "link"), ("Durum", "durum")]),
-            ("#sonuc-tablo", [("✓", "sec"), ("Puan", "puan"), ("Ad Soyad", "ad"), ("Başlık", "baslik"), ("Ortak", "ortak"), ("Diğer", "diger")]),
+            ("#sonuc-tablo", [("✓", "sec"), ("Puan", "puan"), ("Ad Soyad", "ad"), ("Başlık", "baslik"), ("Ağ", "ortak"), ("Diğer", "diger")]),
         ):
             t = self.query_one(tablo, DataTable)
             for etiket, anahtar in kolonlar:
@@ -880,7 +890,8 @@ class AgSuzgeci(App):
         link_ok = not m.taban_url(self.ayar)[1]
         yontem = "ortak bağlantılarla" if self.ayar.get("yontem", "ortak") == "ortak" else "bağlantı listesi"
         d = self.durum
-        pano = {"profil": ("● profil bekleniyor", "yellow"), "arama": ("● izleniyor", "green")}.get(
+        pano = {"profil": ("● profil bekleniyor", "yellow"), "arama": ("● izleniyor", "green"),
+                "dogrula": ("● doğrulama bekleniyor", "yellow")}.get(
             self._pano_modu or "", ("○ kapalı", "dim"))
         t = Text()
         t.append(f"{m.yz_adi(self.ayar)}\n", style="bold")
@@ -906,6 +917,9 @@ class AgSuzgeci(App):
             cubuk.update(Text(f"{DONME[self._donme_i]} {m.model_etiketi(self.ayar)}: {self._mesgul}… {sure} sn", style="bold"))
         elif self._pano_modu == "arama":
             cubuk.update(Text("● Pano izleniyor: LinkedIn sonuç sayfasında Cmd+A, Cmd+C yap", style="green"))
+        elif self._pano_modu == "dogrula":
+            cubuk.update(Text("● Doğrulama bekleniyor: açılan ortak bağlantılar sayfasında Cmd+A, Cmd+C yap",
+                              style="yellow"))
         elif self._pano_modu == "profil":
             cubuk.update(Text("● Profil bekleniyor: kendi LinkedIn profil sayfanda Cmd+A, Cmd+C yap", style="yellow"))
         else:
@@ -928,7 +942,7 @@ class AgSuzgeci(App):
         self.query_one("#icerik", ContentSwitcher).current = f"adim-{adim}"
         if adim == "arama":
             self.pano_baslat("arama")
-        elif self._pano_modu == "arama":
+        elif self._pano_modu in ("arama", "dogrula"):
             self.pano_durdur()
         odak = {"profil": "#ad", "temalar": "#tema-tablo", "arama": "#arama-tablo",
                 "sonuclar": "#sonuc-tablo", "mesaj": "#mesaj-metni"}[adim]
@@ -1096,6 +1110,8 @@ class AgSuzgeci(App):
             self.bildir("Profil panodan alındı.", baslik="Profil")
         elif self._pano_modu == "arama":
             self.sayfa_ekle(sayfa, kaynak="pano")
+        elif self._pano_modu == "dogrula":
+            self.dogrulama_geldi(sayfa)
 
     # ------------------------------------------------------------ 1 · profil
 
@@ -1484,19 +1500,25 @@ class AgSuzgeci(App):
         self.secim_sayac_ciz()
         self.detay_ciz()
 
+    def _ag_durumu(self, k: dict) -> str:
+        return m.ag_durumu(k, self.ag_sahibi(), self.ayar.get("yontem", "ortak"))
+
     def _ortak_mu(self, k: dict) -> bool:
-        return m.ad_eslesir(self.ag_sahibi(), k.get("ortak", []))
+        return self._ag_durumu(k) == "evet"
 
     def _ortak_hucre(self, k: dict) -> Text:
-        if self._ortak_mu(k):
+        d = self._ag_durumu(k)
+        if d == "evet":
             return Text("✓", style="bold green")
-        n = k.get("ortak_sayi", 0)
-        return Text(str(n) if n else "", style="dim")
+        if d == "hayir":
+            return Text("✗", style="red")
+        return Text("? D", style="yellow")
 
     def secim_sayac_ciz(self):
         n, ust = len(self.durum["secili"]), self.ayar["max_secim"]
         self.query_one("#secim-sayac", Static).update(
-            Text(f"Seçili: {n}/{ust}  ·  Boşluk: seç · O: profili aç · ↑↓: gez", style="green" if n else ""))
+            Text(f"Seçili: {n}/{ust}  ·  Boşluk: seç · O: profili aç · D: ağ sahibinin bağlantısı mı doğrula · ↑↓: gez",
+                 style="green" if n else ""))
 
     def _imlecteki_kisi(self) -> dict | None:
         t = self.query_one("#sonuc-tablo", DataTable)
@@ -1514,10 +1536,15 @@ class AgSuzgeci(App):
         if k.get("konum"):
             satirlar.append(f"📍 {k['konum']}")
         ortak, n = k.get("ortak", []), k.get("ortak_sayi", 0)
-        if self._ortak_mu(k):
-            satirlar.append(f"✅ **{self.ag_sahibi()}** ortak bağlantınız görünüyor.")
-        elif ortak or n:
-            satirlar.append(f"❔ Ağ sahibi kartta görünmüyor; \"ve N diğer\" içinde olabilir. **O** ile profili açıp kontrol et.")
+        durum = self._ag_durumu(k)
+        if durum == "evet":
+            kaynak = " (doğrulandı)" if k.get("dogrulama") == "evet" else ""
+            satirlar.append(f"✅ **{self.ag_sahibi()}** bu kişiyle bağlantılı{kaynak}.")
+        elif durum == "hayir":
+            satirlar.append(f"❌ **{self.ag_sahibi()}** bu kişinin bağlantısı değil; tanıştırma isteyemezsin.")
+        else:
+            satirlar.append(f"❔ Ağ sahibi kartta görünmüyor, \"ve N diğer\" içinde olabilir. **D** ile doğrula: "
+                            "ortak bağlantılar sayfası onun adıyla açılır, sen Cmd+A, Cmd+C yaparsın.")
         if ortak or n:
             ek = f" (+{n - len(ortak)})" if n > len(ortak) else ""
             satirlar.append(f"**Ortak bağlantılar:** {', '.join(ortak) or '-'}{ek}")
@@ -1548,10 +1575,13 @@ class AgSuzgeci(App):
             self.bildir(f"En fazla {self.ayar['max_secim']} kişi seçebilirsin. Ağ sahibinin zamanı sınırlı.", "warning")
             return
         else:
+            if self._ag_durumu(k) == "hayir":
+                self.bildir(f"{k['ad_soyad']} ağ sahibinin bağlantısı değil; ondan tanıştırma isteyemezsin.", "warning")
+                return
             secili.append(k["anahtar"])
             if not self._ortak_mu(k):
-                self.bildir(f"{k['ad_soyad']} seçildi. Ağ sahibinin ortak bağlantınız olduğu kartta görünmüyor; "
-                            "tanıştırma istemeden önce O ile profilinden kontrol et.", "warning")
+                self.bildir(f"{k['ad_soyad']} seçildi ama ağ sahibinin bağlantısı olduğu henüz belli değil. "
+                            "D ile doğrula.", "warning")
         self.durum["kaydedildi"] = False
         self.sonuclar_ciz()
         self.adimlari_ciz()
@@ -1566,6 +1596,73 @@ class AgSuzgeci(App):
             self.bildir("Deneme modunda kişiler uydurma, profil açılmıyor.")
         else:
             webbrowser.open(k["url"])
+
+    # ------------------------------------------------------------ ağ sahibi doğrulaması
+
+    def action_dogrula(self):
+        k = self._imlecteki_kisi()
+        if k and self._ag_durumu(k) != "?":
+            # imleçteki kişi zaten belli: sıradaki doğrulanmamış kişiye geç
+            t = self.query_one("#sonuc-tablo", DataTable)
+            sira = next((i for i, x in enumerate(self.durum["sonuc"]) if self._ag_durumu(x) == "?"), None)
+            if sira is None:
+                self.bildir("Listede doğrulanacak kişi kalmadı: herkesin durumu belli.", baslik="Doğrulama")
+                return
+            t.move_cursor(row=sira)
+            k = self.durum["sonuc"][sira]
+        if not k:
+            return
+        if self.deneme:
+            self.bildir("Deneme modunda kişiler uydurma; doğrulama gerçek LinkedIn sayfasıyla yapılır.")
+            return
+        url = m.dogrulama_url(k, self.ag_sahibi())
+        self._dogrulanan = k["anahtar"]
+        if url:
+            webbrowser.open(url)
+            self.bildir(f"{k['ad_soyad']}: ortak bağlantılar sayfası {self.ag_sahibi()} adıyla açıldı. "
+                        "Sayfa yüklenince Cmd+A, Cmd+C yap.", baslik="Doğrula")
+        elif k.get("url"):
+            webbrowser.open(k["url"])
+            self.bildir(f"{k['ad_soyad']} profilinde \"ortak bağlantı\" yazısına tıkla, açılan aramada "
+                        f"\"{m.ad_parcalari(self.ag_sahibi())}\" yaz, sonra Cmd+A, Cmd+C yap.", baslik="Doğrula", sure=15)
+        else:
+            self.bildir("Bu kişinin linki yok, doğrulanamıyor.", "warning")
+            return
+        self.pano_baslat("dogrula")
+
+    def dogrulama_geldi(self, sayfa: dict):
+        anahtar = getattr(self, "_dogrulanan", None)
+        k = next((x for x in self.durum["sonuc"] if x["anahtar"] == anahtar), None)
+        if not k:
+            self.pano_durdur()
+            return
+        sonuc = m.dogrulama_sonucu(sayfa, self.ag_sahibi())
+        if sonuc is None:
+            self.bildir("Sayfadan anlaşılamadı. Sayfa tam yüklenince tekrar Cmd+A, Cmd+C yap; liste uzunsa arama "
+                        f"kutusuna \"{m.ad_parcalari(self.ag_sahibi())}\" yaz.", "warning", "Doğrula")
+            return
+        for x in self.durum["sonuc"] + self.durum["adaylar"]:
+            if x["anahtar"] == anahtar:
+                x["dogrulama"] = sonuc
+        self.pano_durdur()
+        if sonuc == "evet":
+            self.bildir(f"✓ {k['ad_soyad']}, {self.ag_sahibi()} ile bağlantılı.", baslik="Doğrulandı")
+        else:
+            if anahtar in self.durum["secili"]:
+                self.durum["secili"].remove(anahtar)
+            self.bildir(f"✗ {k['ad_soyad']}, {self.ag_sahibi()} ile bağlantılı değil; seçimden çıkarıldı.",
+                        "warning", "Doğrulandı")
+        kalan = sum(1 for x in self.durum["sonuc"] if self._ag_durumu(x) == "?")
+        if kalan:
+            self.bildir(f"{kalan} kişi daha doğrulanabilir: D ile sıradakine geç.", baslik="Doğrulama")
+        self.durum["kaydedildi"] = False
+        self.sonuclar_ciz()
+        self.yan_ciz()
+        self.kaydet()
+
+    @on(Button.Pressed, "#dogrula")
+    def _b_dogrula(self):
+        self.action_dogrula()
 
     @on(Button.Pressed, "#sec")
     def _b_sec(self):

@@ -21,7 +21,7 @@ from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button, ContentSwitcher, DataTable, Footer, Header, Input, Label, Markdown,
-    OptionList, RichLog, Select, Static, TabbedContent, TabPane, TextArea,
+    OptionList, ProgressBar, RichLog, Select, Static, TabbedContent, TabPane, TextArea,
 )
 from textual.widgets.option_list import Option
 
@@ -69,11 +69,12 @@ Her tema, ağ sahibinin bağlantıları içinde **ayrı bir LinkedIn araması**.
 
 Bu adımda LinkedIn'de **sen** geziyorsun. Araç yalnızca linki açıyor ve kopyaladığını okuyor.
 
-1. Tablodan bir arama seç, **Enter**'a bas. Arama tarayıcında açılır. *Ortak bağlantılarla* yönteminde senin 2. derece ağın (arkadaşlarının arkadaşları), *bağlantı listesi* yönteminde yalnızca ağ sahibinin bağlantıları gösterilir.
+1. Tablodan bir arama seç, **Enter**'a bas. Arama tarayıcında açılır. *Ağ sahibinin bağlantılarında* yönteminde (önerilen) yalnızca onun bağlantıları, *ortak bağlantılarla* yönteminde senin 2. derece ağın gösterilir.
 2. Sonuç sayfasında **Cmd+A**, ardından **Cmd+C** yap. Araç sayfayı kendisi alır ve günlükte "✓ sayfa alındı" yazar.
 3. Sayfanın altındaki **Sonraki** düğmesiyle ikinci sayfaya geç, yine **Cmd+A**, **Cmd+C** yap.
 4. 2–3 sayfa yeterli. Sonra **N** ile sıradaki aramaya geç.
-5. Bütün aramalar bitince **Kişileri bul ve sırala**.
+5. Yeterince sayfa topladığında **Kişileri bul ve sırala**. Her temayı aramak zorunda değilsin: tek bir temadan tek sayfa bile yeter, beğenmediğin temaları atla.
+   Basınca altta turuncu bir ilerleme kutusu çıkar: önce sayfalar parça parça okunur (aynı anda 3 parça), sonra kişiler sıralanır. 10 sayfa Opus high ile birkaç dakika sürebilir.
 
 Notlar:
 - Aynı sayfayı iki kez kopyalarsan bir kez sayılır.
@@ -635,6 +636,9 @@ class AgSuzgeci(App):
     #mesaj-metni { height: 1fr; min-height: 12; }
     #sorular { height: auto; max-height: 12; border: round $primary 50%; padding: 0 1; margin-top: 1; }
     #durum-cubugu { dock: bottom; height: 1; padding: 0 1; background: $boost; }
+    .ilerleme { height: auto; border: round $warning; padding: 0 1; margin: 1 0 0 0; }
+    .ilerleme-yazi { height: auto; color: $warning; text-style: bold; }
+    .ilerleme ProgressBar { margin: 1 0 0 0; }
     ModalScreen { align: center middle; }
     .pencere { width: 96; max-width: 95%; height: auto; max-height: 90%; border: thick $primary; background: $surface; padding: 1 2; }
     .pencere.kucuk { width: 70; }
@@ -740,6 +744,8 @@ class AgSuzgeci(App):
             with Horizontal(classes="butonlar"):
                 yield Button("Profilimi incele", id="incele", variant="primary")
                 yield Button("Temalara geç →", id="temalara", variant="success", classes="gizli")
+            with Vertical(id="profil-ilerleme", classes="ilerleme gizli"):
+                yield Static("", classes="ilerleme-yazi")
             yield Markdown("", id="profil-sonuc", classes="gizli")
 
     def _adim_temalar(self):
@@ -761,7 +767,7 @@ class AgSuzgeci(App):
                 "[b]1.[/] Bir arama seç, [b]Enter[/]: tarayıcında açılır.   "
                 "[b]2.[/] Sonuç sayfasında [b]Cmd+A[/], [b]Cmd+C[/]: araç sayfayı alır.   "
                 "[b]3.[/] [i]Sonraki[/] sayfaya geç, tekrarla (2–3 sayfa yeter).   "
-                "[b]4.[/] [b]N[/]: sıradaki arama.\n"
+                "[b]4.[/] [b]N[/]: sıradaki arama. Her temayı aramak zorunda değilsin; tek tema da yeter.\n"
                 "[dim]LinkedIn'de geziyorsun; araç yalnızca link açar ve kopyaladığını okur. Bot yok, hesap riski yok.[/]",
                 id="nasil",
             )
@@ -771,6 +777,9 @@ class AgSuzgeci(App):
                 yield Button("Sonraki arama", id="sonraki")
                 yield Button("Dosyadan sayfa ekle", id="dosya-ekle")
                 yield Button("Kişileri bul ve sırala →", id="sirala", variant="success")
+            with Vertical(id="arama-ilerleme", classes="ilerleme gizli"):
+                yield Static("", classes="ilerleme-yazi")
+                yield ProgressBar(id="arama-ilerleme-bar", show_eta=False)
             yield RichLog(id="arama-log", markup=True, wrap=True)
 
     def _adim_sonuclar(self):
@@ -891,8 +900,8 @@ class AgSuzgeci(App):
         else:
             claude = Text("✗ oturum kapalı", style="red")
         model = m.model_etiketi(self.ayar)
-        link_ok = not m.taban_url(self.ayar)[1]
-        yontem = "ortak bağlantılarla" if self.ayar.get("yontem") == "ortak" else "ağ sahibinin bağlantıları"
+        link_ok = self.deneme or not m.taban_url(self.ayar)[1]
+        yontem = "ortak bağlantılarla" if self._yontem() == "ortak" else "ağ sahibinin bağlantıları"
         d = self.durum
         pano = {"profil": ("● profil bekleniyor", "yellow"), "arama": ("● izleniyor", "green"),
                 "dogrula": ("● doğrulama bekleniyor", "yellow")}.get(
@@ -918,7 +927,10 @@ class AgSuzgeci(App):
         if self._mesgul:
             self._donme_i = (self._donme_i + 1) % len(DONME)
             sure = int(time.monotonic() - self._mesgul_bas)
-            cubuk.update(Text(f"{DONME[self._donme_i]} {m.model_etiketi(self.ayar)}: {self._mesgul}… {sure} sn", style="bold"))
+            yazi = f"{DONME[self._donme_i]} {m.model_etiketi(self.ayar)}: {self._mesgul}… {sure} sn"
+            cubuk.update(Text(yazi, style="bold"))
+            for kutu in self.query(".ilerleme-yazi"):
+                kutu.update(Text(f"{yazi}\nÇalışıyor, bekle. Pencereyi kapatma; diğer adımlara bakabilirsin.", style=""))
         elif self._pano_modu == "arama":
             cubuk.update(Text("● Pano izleniyor: LinkedIn sonuç sayfasında Cmd+A, Cmd+C yap", style="green"))
         elif self._pano_modu == "dogrula":
@@ -929,11 +941,21 @@ class AgSuzgeci(App):
         else:
             cubuk.update(Text("F1 yardım · Ctrl+P komutlar · F2 kurulum · F4 ayarlar", style="dim"))
 
-    def mesgul(self, ne: str | None):
+    def mesgul(self, ne: str | None, ilk: bool = True):
+        """ne: yapılan iş (None = bitti). ilk=False: süre sayacını sıfırlamadan yazıyı güncelle."""
         self._mesgul = ne
-        self._mesgul_bas = time.monotonic()
+        if ilk or not ne:
+            self._mesgul_bas = time.monotonic()
         for b in ("#incele", "#sirala", "#yeniden"):
             self.query_one(b, Button).disabled = bool(ne)
+        for kutu in self.query(".ilerleme"):
+            kutu.set_class(not ne, "gizli")
+        if not ne:
+            self.query_one("#arama-ilerleme-bar", ProgressBar).update(total=None, progress=0)
+
+    def ilerleme_ayarla(self, tamam: int, toplam: int, ne: str):
+        self.query_one("#arama-ilerleme-bar", ProgressBar).update(total=toplam, progress=tamam)
+        self.mesgul(ne, ilk=False)
 
     # ------------------------------------------------------------ adımlar arası
 
@@ -1452,14 +1474,21 @@ class AgSuzgeci(App):
         try:
             if ayikla:
                 def ilerleme(i, n):
-                    self.call_from_thread(self.mesgul, f"kişiler ayıklanıyor ({i}/{n})")
-                ilerleme(1, 1)
+                    if i == 0:
+                        self.call_from_thread(
+                            self.gunluk, f"{len(d['sayfalar'])} sayfa {n} parçada okunuyor; parçalar aynı anda "
+                            f"(en fazla 3) gönderiliyor. Parça başı 30–90 sn sürebilir.", "bold")
+                    else:
+                        self.call_from_thread(self.gunluk, f"  ✓ parça {i}/{n} okundu", "green")
+                    self.call_from_thread(self.ilerleme_ayarla, i, n + 1,
+                                          f"Adım 1/2 · kişiler ayıklanıyor: {i}/{n} parça tamam")
                 d["adaylar"] = m.kisileri_cikar(d["sayfalar"], self.ayar, ilerleme)
-                self.call_from_thread(self.gunluk, f"{len(d['adaylar'])} farklı kişi bulundu.", "bold")
+                self.call_from_thread(self.gunluk, f"{len(d['adaylar'])} farklı kişi bulundu. Şimdi sıralanıyor…", "bold")
                 if not d["adaylar"]:
                     self.call_from_thread(self.bildir, "Sayfalarda kişi bulunamadı. Arama sonuç sayfasını mı kopyaladın?", "warning")
                     return
-            self.call_from_thread(self.mesgul, f"{len(d['adaylar'])} kişi sıralanıyor (isimler gönderilmiyor)")
+            self.call_from_thread(self.mesgul, f"Adım 2/2 · {len(d['adaylar'])} kişi sana göre sıralanıyor "
+                                  "(isimler gönderilmiyor)", not ayikla)
             sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), {**self.ayar, "yontem": self._yontem()}, self.ag_sahibi())
             self.call_from_thread(self.sonuc_hazir, sonuc)
         except m.MotorHatasi as e:

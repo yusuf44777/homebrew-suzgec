@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.parse
 from html.parser import HTMLParser
 
@@ -686,10 +687,7 @@ def kisileri_cikar(sayfalar: list[dict], ayar: dict, ilerleme=None) -> list[dict
     if simdiki:
         parcalar.append(simdiki)
 
-    kisiler, goruldu = [], set()
-    for i, grup in enumerate(parcalar, 1):
-        if ilerleme:
-            ilerleme(i, len(parcalar))
+    def hazirla(grup):
         metin = "\n\n=== SAYFA ===\n".join(s["metin"] for s in grup)
         linkler = set().union(*(s["linkler"] for s in grup))
         ortak_linkler = set().union(*(s.get("ortak_linkler", set()) for s in grup))
@@ -714,7 +712,23 @@ Alma: sayfa menüsü, kopyalayan kişinin kendisi, reklamlar, "LinkedIn Member/�
 anılan kişileri ayrı bir sonuç olarak listeleme; onlar yalnızca ilgili kişinin "ortak" alanına girer.
 Aynı kişi birden fazla sayfada ya da kartta geçiyorsa her kartı AYRI satır olarak, kendi ortak bilgisiyle listele; birleştirme.
 Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
-        for k in yz_cagir(istem, SEMA_KISILER, ayar).get("kisiler", []):
+        return metin, linkler, ortak_linkler, tum, istem
+
+    hazir = [hazirla(g) for g in parcalar]
+    ham_sonuclar: list = [None] * len(parcalar)
+    if ilerleme:
+        ilerleme(0, len(parcalar))
+    # parçalar aynı anda (en fazla 3) gönderilir; sonuçlar sayfa sırasıyla birleştirilir
+    with ThreadPoolExecutor(max_workers=min(3, len(parcalar))) as havuz:
+        isler = {havuz.submit(yz_cagir, h[4], SEMA_KISILER, ayar): i for i, h in enumerate(hazir)}
+        for tamam, is_ in enumerate(as_completed(isler), 1):
+            ham_sonuclar[isler[is_]] = is_.result().get("kisiler", [])
+            if ilerleme:
+                ilerleme(tamam, len(parcalar))
+
+    kisiler, goruldu = [], set()
+    for grup, (metin, linkler, ortak_linkler, tum, _), ham in zip(parcalar, hazir, ham_sonuclar):
+        for k in ham:
             ad = " ".join((k.get("ad_soyad") or "").split())
             if not ad or "linkedin" in norm(ad):
                 continue

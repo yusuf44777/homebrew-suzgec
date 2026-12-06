@@ -62,6 +62,16 @@ KISI_TIPLERI = {
 }
 
 
+TIP_KISA = {"lider": "Lider", "yonetici": "Yönetici", "girisimci": "Girişimci", "global": "Global"}
+
+_SONUC_YOK_SAYFA = ("no results found", "sonuc bulunamadi", "hicbir sonuc bulunamadi")
+
+
+def bos_sonuc_sayfasi_mi(sayfa: dict) -> bool:
+    """LinkedIn'in "No results found" sayfası mı (arama hiç kişi döndürmedi)."""
+    return len(sayfa["linkler"]) <= 2 and any(x in norm(sayfa["metin"]) for x in _SONUC_YOK_SAYFA)
+
+
 def tip_metni(tipler, ipucu: bool = False) -> str:
     gecerli = [t for t in tipler or [] if t in KISI_TIPLERI]
     if not gecerli:
@@ -1098,7 +1108,7 @@ SEMA_SIRA = {
 }
 
 
-def profili_incele(profil: str, amac: str, not_: str, ayar: dict, cv: str = "", tipler=()) -> dict:
+def profili_incele(profil: str, amac: str, not_: str, ayar: dict, cv: str = "") -> dict:
     kaynaklar = []
     if profil.strip():
         kaynaklar.append(f"<linkedin_profili>\n{profil[:30000]}\n</linkedin_profili>")
@@ -1106,7 +1116,6 @@ def profili_incele(profil: str, amac: str, not_: str, ayar: dict, cv: str = "", 
         kaynaklar.append(f"<cv>\n{cv[:30000]}\n</cv>")
     istem = f"""Aşağıda bir kullanıcının LinkedIn profili ve/veya CV'si var. Kullanıcı, bir tanıdığının (ağ sahibinin) LinkedIn
 bağlantıları içinde kendisi için değerli kişileri arayacak. Amacı: {amac}
-Aradığı kişi tipi: {tip_metni(tipler, ipucu=True)}
 Kullanıcının eklediği not: {not_ or "(yok)"}
 İkisi birden verildiyse birbirini tamamlar: insanlar LinkedIn'e her şeyi eklemez, CV'de projeler, yetenekler ve deneyimler daha
 ayrıntılı olabilir. İkisinden de yararlan; çelişirse daha ayrıntılı ve güncel görünen kaynağı esas al.
@@ -1119,12 +1128,9 @@ ayrıntılı olabilir. İkisinden de yararlan; çelişirse daha ayrıntılı ve 
 - temalar: en fazla {ayar['tema_sayisi']} arama teması. Her tema ağ sahibinin bağlantıları içinde AYRI bir LinkedIn kişi araması olacak.
   * ad: temanın kısa Türkçe adı (ör. "Diş hekimliğinde yapay zekâ")
   * sorgu: LinkedIn kişi aramasına yazılacak anahtar kelime sorgusu. LinkedIn Boolean sözdizimini kullan: ifadeler çift tırnakta,
-    alternatifler büyük harfli OR ile (ör. "dental" OR "dentistry" OR "diş hekimi"). En fazla 6 alan terimi; Türkçe ve İngilizce
-    karışık. Terimler unvanlarda, şirket adlarında ya da sektör adlarında geçecek türden olsun.
-    Kişi tipi seçildiyse (Global hariç) seviyeyi sorguya kat: tipin unvan terimlerini parantez içinde alan terimleriyle büyük harfli
-    AND ile birleştir, ör. ("CEO" OR "Genel Müdür" OR "Country Manager") AND ("sağlık" OR "health" OR "medtech").
-    Birden çok tip seçildiyse temaları tiplere paylaştır. Kişi tipi "fark etmez" ise AND ve parantez kullanma.
-    Global için sorguya ülke ya da konum yazma (LinkedIn bunu anahtar kelimeyle süzemez); sıralamada konuma bakılacak.
+    alternatifler büyük harfli OR ile (ör. "dental" OR "dentistry" OR "diş hekimi"). En fazla 6 terim; Türkçe ve İngilizce
+    karışık. AND, NOT ve parantez KULLANMA (LinkedIn'in ücretsiz aramasında sonuç vermiyor); yalnızca OR ile bağlanmış
+    tırnaklı terimler. Terimler unvanlarda, şirket adlarında ya da sektör adlarında geçecek türden olsun.
   * neden: bu aramanın kullanıcıya neden yarayacağı, tek kısa cümle
   Temaları kullanıcının amacına göre seç: ör. staj arıyorsa kurucular ve işe alım yapan şirketler; bir proje için STK, kamu
   ve alan uzmanları. Çok genel temalar ("manager", "girişimci") koyma."""
@@ -1135,19 +1141,16 @@ SEMA_TEMA = {"type": "object", "properties": {"ad": {"type": "string"}, "sorgu":
              "required": ["ad", "sorgu"]}
 
 
-def tema_sorgusu_yaz(tarif: str, tipler, ayar: dict) -> dict:
+def tema_sorgusu_yaz(tarif: str, ayar: dict) -> dict:
     """Kullanıcının kendi cümlesiyle yazdığı temayı LinkedIn Boolean sorgusuna çevirir."""
     istem = f"""Kullanıcı bir tanıdığının LinkedIn bağlantıları içinde kişi arayacak ve aradığını kendi cümlesiyle yazdı:
 <tarif>{tarif}</tarif>
-Aradığı kişi tipi: {tip_metni(tipler, ipucu=True)}
 
 Bunu tek bir LinkedIn kişi araması yap:
 - ad: kısa Türkçe tema adı
 - sorgu: LinkedIn anahtar kelime sorgusu. İfadeler çift tırnakta, alternatifler büyük harfli OR ile; Türkçe ve İngilizce karışık,
-  en fazla 6 alan terimi; terimler unvanlarda, şirket ya da sektör adlarında geçecek türden. Kişi tipi seçildiyse (Global hariç)
-  tipin unvan terimlerini parantez içinde alan terimleriyle büyük harfli AND ile birleştir, ör.
-  ("Founder" OR "Kurucu") AND ("healthtech" OR "dijital sağlık"). Kişi tipi "fark etmez" ise AND ve parantez kullanma.
-  Tarifte belirli bir unvan ya da şirket geçiyorsa onu da kat. Konum yazma."""
+  en fazla 6 terim; terimler unvanlarda, şirket ya da sektör adlarında geçecek türden. AND, NOT ve parantez KULLANMA (LinkedIn'in
+  ücretsiz aramasında sonuç vermiyor). Konum yazma."""
     return yz_cagir(istem, SEMA_TEMA, ayar)
 
 
@@ -1235,7 +1238,7 @@ Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
     return kisiler
 
 
-def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict, ag_sahibi: str = "", tipler=()) -> list[dict]:
+def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict, ag_sahibi: str = "") -> list[dict]:
     # Sıralamada isimler gönderilmez (ortak bağlantı isimleri dahil): yalnızca "ağ sahibinin bağlantısı mı" bilgisi gider.
     n = ayar["kisi_sayisi"]
     yontem = ayar.get("yontem", "ortak")
@@ -1253,7 +1256,6 @@ def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict, ag_sahibi: 
 Özet: {profil['ozet']}
 İlgi alanları: {', '.join(profil['ilgi_alanlari'])}
 Amacı: {amac}
-Aradığı kişi tipi: {tip_metni(tipler)}
 
 ADAYLAR (id | başlık | konum | hangi aramada bulundu | ağ sahibinin bağlantısı mı: evet / hayir / ? = henüz bilinmiyor)
 <adaylar>
@@ -1269,9 +1271,10 @@ Bu kullanıcı için en değerli en fazla {n} kişiyi seç, en uygundan başlaya
 - soru: Kullanıcı bu kişiyle 15 dakika konuşabilse soracağı somut, kişiye özel ilk soru (Türkçe)
 Tanıştırma ağ sahibi üzerinden istenecek, bu yüzden yalnızca onun bağlantıları işe yarar: "evet" olanları öne al.
 "?" olanlar doğrulanabilir; gerçekten çok uygunsa seç ama benzer uygunluktaki "evet"lerin arkasına koy.
-Kişi tipi seçildiyse uygunlukta ağır bassın: başlıktaki seviye ve unvan belirleyici; Global için konumun Türkiye dışında olması
-ve Türk olduğuna dair ipucu (Türkçe ad, Türk üniversitesi ya da şirketi) aranır. Tipe uymayan birini ancak çok uygunsa koy.
-- tip: kişinin uyduğu kişi tipinin anahtarı ({", ".join(KISI_TIPLERI)}), hiçbirine uymuyorsa "diger"
+- tip: yalnızca etiket, sıralamayı etkilemez. Kişinin başlığına ve konumuna göre en iyi uyduğu tip:
+  {"; ".join(f"{k} = {a}: {d}" for k, (a, d, _) in KISI_TIPLERI.items())}.
+  Global için konum Türkiye dışında olmalı ve Türk olduğuna dair ipucu (Türkçe ad, Türk üniversitesi ya da şirketi) bulunmalı;
+  yurt dışındaki Türk bir CEO için "global" seç. Hiçbirine uymuyorsa "diger".
 Gerçekten uygun kişi azsa daha az döndür; zayıf eşleşmeleri koyma."""
     veri = yz_cagir(istem, SEMA_SIRA, ayar)
     gecerli = {k["id"]: k for k in adaylar}

@@ -21,8 +21,9 @@ from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button, ContentSwitcher, DataTable, Footer, Header, Input, Label, Markdown,
-    OptionList, ProgressBar, RichLog, Select, Static, TabbedContent, TabPane, TextArea,
+    OptionList, ProgressBar, RichLog, Select, SelectionList, Static, TabbedContent, TabPane, TextArea,
 )
+from textual.widgets.selection_list import Selection
 from textual.widgets.option_list import Option
 
 from . import __version__
@@ -44,6 +45,7 @@ Bu adımda yapay zekâya kim olduğunu ve ne aradığını anlatıyorsun.
 3. **Profilin.** İki yol var:
    - **PDF (önerilen):** LinkedIn'de kendi profilinde **Daha fazla → PDF olarak kaydet**. İnen dosyayı bu penceredeki *Profil PDF'i* kutusuna sürükle. Profilin eksiksiz gelir.
    - **Pano:** *Panodan al* düğmesine bas, sonra tarayıcıda kendi profil sayfanda **Cmd+A** ve **Cmd+C** yap.
+3b. **Aradığın kişi tipi (isteğe bağlı).** Lider (YK başkanı, CEO, genel müdür, ülke direktörü), üst düzey yönetici (C-level, direktör), girişimci (kurucular) ya da global (yurt dışındaki Türk profesyoneller). Birden çok seçebilirsin; hiçbirini seçmezsen seviye fark etmez. Seçtiğin tipe göre arama sorgularına unvan terimleri eklenir ve sıralamada seviye ağır basar. Global için konuma bakılır.
 4. **CV (isteğe bağlı ama önerilir).** Herkes LinkedIn'e her şeyi yazmaz. CV'ni (PDF, Word, RTF, ODT ya da metin) *CV* kutusuna sürükle. Yapay zekâ profil ile CV'yi birlikte okur; ikisi çelişirse daha ayrıntılı ve güncel olanı esas alır. Yalnızca CV verip LinkedIn profilini boş da bırakabilirsin. Dosya bilgisayarında metne çevrilir; metin yalnızca seçtiğin yapay zekâ oturumuna (Claude ya da ChatGPT) gider.
 5. **Not (isteğe bağlı).** Profilinde olmayan ama yapay zekânın bilmesini istediğin şeyler. Örnek: "Yaz stajı arıyorum, online olabilir."
 6. **Profilimi incele.** Yapay zekâ özetini, ilgi alanlarını ve arama temalarını çıkarır. Genelde 20–60 saniye sürer.
@@ -57,10 +59,11 @@ Her tema, ağ sahibinin bağlantıları içinde **ayrı bir LinkedIn araması**.
 |---|---|
 | **Boşluk** | Temayı aç/kapat (kapalı temalar aranmaz) |
 | **Enter** ya da **E** | Temayı düzenle |
-| **A** | Yeni tema ekle |
+| **A** | Yeni tema ekle: kendi cümlenle yaz, **✨ Sorguya çevir** ile yapay zekâ LinkedIn sorgusuna çevirsin; ya da sorguyu kendin yaz |
 | **Del** | Temayı sil |
 
 İpuçları:
+- **↻ Yeniden öner:** kişi tipini ya da notunu değiştirdiysen temaları baştan önerir (elle eklenenler silinir).
 - 3–4 tema yeterli. Fazlası seni yorar, LinkedIn'in arama sınırına da yaklaştırır.
 - Bir arama 0 sonuç verirse terim sayısını azalt. Çok sonuç verirse daha özel terimler kullan.
 - Tırnak içindeki ifade birebir aranır. **OR** büyük harfle yazılmalı.
@@ -553,17 +556,52 @@ class TemaEkrani(ModalScreen[dict | None]):
     def compose(self) -> ComposeResult:
         with Vertical(classes="pencere"):
             yield Static("Tema düzenle" if self.tema.get("ad") else "Yeni tema", classes="pencere-baslik")
+            yield Label("Ne arıyorsun? Kendi cümlenle yaz, yapay zekâ sorguya çevirsin (isteğe bağlı)")
+            with Horizontal(id="t-tarif-satir"):
+                yield Input(id="t-tarif", placeholder="Ör. sağlıkta yapay zekâ girişimi kurmuş kişiler")
+                yield Button("✨ Sorguya çevir", id="t-cevir")
             yield Label("Tema adı")
             yield Input(self.tema["ad"], id="t-ad", placeholder="Ör. Sağlık girişimleri")
             yield Label("LinkedIn arama sorgusu")
             yield Input(self.tema["sorgu"], id="t-sorgu", placeholder='"healthtech" OR "dijital sağlık" OR "medical AI"')
-            yield Static('İfadeleri çift tırnakla, alternatifleri büyük harfli OR ile yaz. En fazla 5–6 terim.', classes="aciklama")
+            yield Static('Sorguyu kendin de yazabilirsin: ifadeleri çift tırnakla, alternatifleri büyük harfli OR ile yaz, '
+                         'en fazla 5–6 terim. Seviye eklemek için AND: ("CEO" OR "Kurucu") AND ("sağlık" OR "health"). '
+                         'Kişi tipi seçtiysen çeviri onu da katar.', classes="aciklama")
             with Horizontal(classes="butonlar"):
                 yield Button("Tamam", id="tamam", variant="primary")
                 yield Button("Vazgeç", id="vazgec")
 
+    @on(Button.Pressed, "#t-cevir")
+    @on(Input.Submitted, "#t-tarif")
+    def _cevir(self):
+        tarif = self.query_one("#t-tarif", Input).value.strip()
+        if not tarif:
+            self.app.notify("Önce ne aradığını yaz.", severity="warning", markup=False)
+            return
+        b = self.query_one("#t-cevir", Button)
+        b.disabled, b.label = True, "Yazılıyor…"
+        self._cevir_is(tarif)
+
+    @work(thread=True, exclusive=True)
+    def _cevir_is(self, tarif: str):
+        try:
+            sonuc = m.tema_sorgusu_yaz(tarif, self.app.durum.get("tipler", []), self.app.ayar)
+            self.app.call_from_thread(self._cevrildi, sonuc, None)
+        except m.MotorHatasi as e:
+            self.app.call_from_thread(self._cevrildi, None, str(e))
+
+    def _cevrildi(self, sonuc: dict | None, hata: str | None):
+        b = self.query_one("#t-cevir", Button)
+        b.disabled, b.label = False, "✨ Sorguya çevir"
+        if hata:
+            self.app.notify(hata, severity="error", markup=False)
+            return
+        self.query_one("#t-ad", Input).value = sonuc.get("ad", "")
+        self.query_one("#t-sorgu", Input).value = sonuc.get("sorgu", "")
+        self.app.notify("Sorgu hazır. İstersen düzelt, sonra Tamam.", markup=False)
+
     @on(Button.Pressed, "#tamam")
-    @on(Input.Submitted)
+    @on(Input.Submitted, "#t-ad, #t-sorgu")
     def _tamam(self):
         ad = self.query_one("#t-ad", Input).value.strip()
         sorgu = self.query_one("#t-sorgu", Input).value.strip()
@@ -625,6 +663,9 @@ class AgSuzgeci(App):
     #pdf { width: 1fr; }
     #not { height: 5; }
     #profil-kaynak { padding: 1 0 0 0; height: auto; }
+    #t-tarif-satir { height: auto; }
+    #t-tarif { width: 1fr; }
+    #tipler { height: auto; max-height: 8; }
     #cv { width: 1fr; }
     #profil-sonuc { border: round $success; padding: 0 1; height: auto; margin-top: 1; }
     #tema-tablo, #arama-tablo { height: auto; max-height: 16; }
@@ -680,7 +721,7 @@ class AgSuzgeci(App):
     @staticmethod
     def _bos_durum() -> dict:
         return {"adim": "profil", "ad": "", "amac": m.AMACLAR[0], "amac_diger": "", "not": "",
-                "profil_metni": "", "profil_kaynak": "", "cv_metni": "", "cv_kaynak": "", "profil": None, "temalar": [], "tema_sayac": 0,
+                "profil_metni": "", "profil_kaynak": "", "cv_metni": "", "cv_kaynak": "", "tipler": [], "profil": None, "temalar": [], "tema_sayac": 0,
                 "aktif_tema": None, "sayfalar": [], "adaylar": [], "sonuc": [], "secili": [], "mesaj": "",
                 "kaydedildi": False, "deneme": False}
 
@@ -732,6 +773,9 @@ class AgSuzgeci(App):
                              value=m.AMACLAR[0], allow_blank=False, id="amac")
                 yield Label("", classes="amac-diger gizli")
                 yield Input(id="amac-diger", placeholder="Kendi cümlenle: ne arıyorsun?", classes="amac-diger gizli")
+                yield Label("Aradığın kişi tipi\n(isteğe bağlı, birden\nçok seçebilirsin)")
+                yield SelectionList(*[Selection(f"{ad}: {aciklama}", k) for k, (ad, aciklama, _) in m.KISI_TIPLERI.items()],
+                                    id="tipler")
                 yield Label("Profil PDF'i")
                 with Horizontal(id="pdf-satir"):
                     yield Input(id="pdf", placeholder="LinkedIn → Daha fazla → PDF olarak kaydet; dosyayı buraya sürükle")
@@ -753,12 +797,16 @@ class AgSuzgeci(App):
             yield Static("2 · Arama temaları", classes="baslik")
             yield Static("Her tema ağ sahibinin ağında ayrı bir LinkedIn araması. "
                          "Boşluk: aç/kapat · Enter: düzenle · A: ekle · Del: sil", classes="aciklama", id="tema-aciklama")
+            yield Static("", id="tema-tip")
             yield TemaTablosu(id="tema-tablo", cursor_type="row", zebra_stripes=True)
             with Horizontal(classes="butonlar"):
                 yield Button("+ Tema ekle", id="tema-ekle")
+                yield Button("↻ Yeniden öner", id="tema-yeniden")
                 yield Button("Düzenle", id="tema-duzenle")
                 yield Button("Sil", id="tema-sil")
                 yield Button("Aramaya geç →", id="aramaya", variant="success")
+            with Vertical(id="tema-ilerleme", classes="ilerleme gizli"):
+                yield Static("", classes="ilerleme-yazi")
 
     def _adim_arama(self):
         with Vertical(id="adim-arama", classes="adim"):
@@ -946,7 +994,7 @@ class AgSuzgeci(App):
         self._mesgul = ne
         if ilk or not ne:
             self._mesgul_bas = time.monotonic()
-        for b in ("#incele", "#sirala", "#yeniden"):
+        for b in ("#incele", "#sirala", "#yeniden", "#tema-yeniden"):
             self.query_one(b, Button).disabled = bool(ne)
         for kutu in self.query(".ilerleme"):
             kutu.set_class(not ne, "gizli")
@@ -1161,6 +1209,17 @@ class AgSuzgeci(App):
         except m.MotorHatasi as h:
             self.bildir(str(h), "error")
 
+    @on(SelectionList.SelectedChanged, "#tipler")
+    def _tipler(self, e: SelectionList.SelectedChanged):
+        self.durum["tipler"] = list(e.selection_list.selected)
+        self.tip_ciz()
+
+    def tip_ciz(self):
+        tipler = self.durum.get("tipler", [])
+        ad = ", ".join(m.KISI_TIPLERI[t][0] for t in tipler if t in m.KISI_TIPLERI) or "fark etmez"
+        self.query_one("#tema-tip", Static).update(
+            Text(f"Kişi tipi: {ad}. Değiştirmek için Profil adımına dön, seç, sonra burada ↻ Yeniden öner.", style="dim"))
+
     @on(Input.Changed, "#cv")
     def _cv(self, e: Input.Changed):
         yol = m.yol_temizle(e.value) if e.value.strip() else None
@@ -1220,7 +1279,7 @@ class AgSuzgeci(App):
         self.call_from_thread(self.mesgul, "profilin inceleniyor")
         try:
             sonuc = m.profili_incele(self.durum["profil_metni"], self.amac(), self.durum["not"], self.ayar,
-                                      cv=self.durum.get("cv_metni", ""))
+                                      cv=self.durum.get("cv_metni", ""), tipler=self.durum.get("tipler", []))
             self.call_from_thread(self.profil_hazir, sonuc)
         except m.MotorHatasi as e:
             self.call_from_thread(self.bildir, str(e), "error", m.yz_adi(self.ayar))
@@ -1253,6 +1312,17 @@ class AgSuzgeci(App):
         md.remove_class("gizli")
         self.query_one("#temalara", Button).remove_class("gizli")
 
+    @on(Button.Pressed, "#tema-yeniden")
+    def _tema_yeniden(self):
+        if not self.durum["profil_metni"] and not self.durum.get("cv_metni"):
+            self.bildir("Profil ya da CV yok; Profil adımından ver.", "warning")
+            return
+        def bitti(evet: bool | None):
+            if evet:
+                self.profil_incele_is()
+        self.push_screen(OnayEkrani("Temalar seçtiğin kişi tipine ve notuna göre baştan önerilsin mi? "
+                                    "Elle eklediğin ya da düzenlediğin temalar silinir.", "Yeniden öner", "Vazgeç"), bitti)
+
     @on(Button.Pressed, "#temalara")
     def _temalara(self):
         self.adima_git("temalar")
@@ -1266,6 +1336,7 @@ class AgSuzgeci(App):
         return t
 
     def temalar_ciz(self, imlec: int | None = None):
+        self.tip_ciz()
         t = self.query_one("#tema-tablo", DataTable)
         eski = t.cursor_row
         t.clear()
@@ -1489,7 +1560,8 @@ class AgSuzgeci(App):
                     return
             self.call_from_thread(self.mesgul, f"Adım 2/2 · {len(d['adaylar'])} kişi sana göre sıralanıyor "
                                   "(isimler gönderilmiyor)", not ayikla)
-            sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), {**self.ayar, "yontem": self._yontem()}, self.ag_sahibi())
+            sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), {**self.ayar, "yontem": self._yontem()}, self.ag_sahibi(),
+                             tipler=self.durum.get("tipler", []))
             self.call_from_thread(self.sonuc_hazir, sonuc)
         except m.MotorHatasi as e:
             self.call_from_thread(self.bildir, str(e), "error", m.yz_adi(self.ayar))
@@ -1584,6 +1656,8 @@ class AgSuzgeci(App):
         if ortak or n:
             ek = f" (+{n - len(ortak)})" if n > len(ortak) else ""
             satirlar.append(f"**Ortak bağlantılar:** {', '.join(ortak) or '-'}{ek}")
+        if k.get("tip") in m.KISI_TIPLERI:
+            satirlar.append(f"**Kişi tipi:** {m.KISI_TIPLERI[k['tip']][0]}")
         satirlar += [f"**Puan:** {k['puan']}/100 · **Arama:** {k.get('tema') or '-'}",
                      f"### Neden\n{k['neden']}", f"### İlk soru\n{k['soru']}"]
         if diger:
@@ -1782,6 +1856,7 @@ class AgSuzgeci(App):
         self.query_one("#pdf", Input).value = ""
         self.query_one("#cv", Input).value = ""
         self.query_one("#not", TextArea).text = ""
+        self.query_one("#tipler", SelectionList).deselect_all()
         self.query_one("#amac", Select).value = m.AMACLAR[0]
         self.query_one("#arama-log", RichLog).clear()
         self.profil_kaynak_ciz()
@@ -1813,6 +1888,12 @@ class AgSuzgeci(App):
         self.query_one("#not", TextArea).text = d["not"]
         self.query_one("#amac", Select).value = d["amac"] if d["amac"] in m.AMACLAR or d["amac"] == "__diger" else m.AMACLAR[0]
         self.query_one("#amac-diger", Input).value = d["amac_diger"]
+        secim = self.query_one("#tipler", SelectionList)
+        secim.deselect_all()
+        for tip in d.get("tipler", []):
+            if tip in m.KISI_TIPLERI:
+                secim.select(tip)
+        self.tip_ciz()
         self.profil_kaynak_ciz()
         self.profil_sonuc_ciz()
         self.temalar_ciz()

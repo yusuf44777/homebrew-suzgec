@@ -121,7 +121,7 @@ YARDIM_GENEL = {
 1. **Yapay zekâ oturumu:** iki seçenek var, biri yeter.
    - **Claude:** Claude Code kurulu olsun, ayrı bir terminalde `claude auth login`.
    - **ChatGPT:** Codex CLI kurulu olsun (`brew install --cask codex` ya da `npm i -g @openai/codex`), ayrı bir terminalde `codex login` ve ChatGPT hesabınla giriş yap. Sonra **F4 · Ayarlar**'da *Yapay zekâ* olarak ChatGPT'yi seç.
-2. **F2 · Kurulum:** ağ sahibinin adını yaz ve arama yöntemini seç. Bağlantı listesi gizliyse *Ortak bağlantılarla* yöntemi (varsayılan) çalışır, link gerekmez. Liste açıksa *bağlantı listesi* yöntemiyle onun bağlantılar sayfasının linkini yapıştırabilirsin. Oluşan `ayar.json` dosyasını ekip arkadaşlarına verirsen onlar bu adımı atlar.
+2. **F2 · Kurulum:** ağ sahibinin adını yaz ve arama linkini yapıştır. Link: LinkedIn kişi aramasında **Tüm filtreler → Bağlantıları** (Connections of) kutusuna ağ sahibinin adını yaz, 1./2./3.+ dereceleri seç, açılan sayfanın linkini kopyala. Profilinde listesi gizli olsa da genelde çalışır. Çalışmazsa *Ortak bağlantılarla* yöntemi link istemez. Oluşan `ayar.json` dosyasını ekip arkadaşlarına verirsen onlar bu adımı atlar.
 
 ### Akış
 **Profil → Temalar → Arama → Sonuçlar → Mesaj.** Soldaki adım listesinden ya da **Ctrl+→ / Ctrl+←** ile gezebilirsin. Henüz açılmamış adımlar soluk görünür.
@@ -336,18 +336,22 @@ class KurulumEkrani(ModalScreen[bool]):
 
     ACIKLAMA = {
         "ortak": (
-            "**Bağlantı listesi gizli olsa da çalışır.** LinkedIn'de bağlantılarını gizleyen birinin listesi görülmez, "
-            "ama **ortak bağlantılar her zaman görünür**. Bu yöntemde aramalar senin 2. derece ağında yapılır "
+            "**Yedek yöntem:** önce *Ağ sahibinin bağlantılarında* yöntemini dene. Bağlantıları filtresi ağ sahibini "
+            "bulamıyorsa bu yöntem çalışır, çünkü **ortak bağlantılar her zaman görünür**. Bu yöntemde aramalar senin 2. derece ağında yapılır "
             "(arkadaşlarının arkadaşları). Her sonuç kartında \"… ortak bağlantı\" satırı yazar; araç ağ sahibinin adının "
             "geçtiği kişileri ✓ ile işaretler ve öne alır.\n\n"
             "**Linki boş bırak**, araç kendisi oluşturur. Açılan arama 2. derece filtresiz gelirse LinkedIn'de bir kişi "
             "araması yap, filtrelerden **2.** dereceyi seç ve o sayfanın linkini buraya yapıştır."
         ),
         "liste": (
-            "**Link nasıl bulunur?** LinkedIn'de ağ sahibinin profilini aç → bağlantı sayısına tıkla "
-            "(ör. *500+ bağlantı*) → açılan sayfanın linkini adres çubuğundan kopyala → buraya yapıştır.\n\n"
-            "Bağlantı sayısına tıklayınca liste açılmıyorsa ağ sahibi bağlantılarını gizlemiştir: "
-            "yukarıdan **ortak bağlantılarla** yöntemini seç."
+            "**En doğru yöntem:** aramalar yalnızca ağ sahibinin bağlantılarında yapılır, her sonuç onun bağlantısıdır. "
+            "Profilinde bağlantı listesi gizli olsa da çoğu zaman çalışır.\n\n"
+            "**Link nasıl bulunur?**\n"
+            "1. LinkedIn'de üstteki aramaya herhangi bir şey yaz, **Kişiler** (People) sekmesine geç.\n"
+            "2. **Tüm filtreler** (All filters) → **Bağlantıları** (Connections of) kutusuna ağ sahibinin adını yaz ve seç.\n"
+            "3. Derece olarak **1., 2. ve 3.+** üçünü de seç (kimse dışarıda kalmasın), **Sonuçları göster**.\n"
+            "4. Üstte ağ sahibinin adıyla yeşil bir filtre görünür. Adres çubuğundaki linki kopyala, buraya yapıştır.\n\n"
+            "Ağ sahibiyle 1. derece bağlantı olman gerekir. Filtrede adı çıkmıyorsa **ortak bağlantılarla** yöntemini seç."
         ),
     }
 
@@ -358,7 +362,7 @@ class KurulumEkrani(ModalScreen[bool]):
             yield Label("Ağ sahibinin adı (LinkedIn'de göründüğü gibi; tanıştırma mesajında da bu ad geçer)")
             yield Input(ayar["ag_sahibi"], id="k-ag-sahibi", placeholder="Ör. Ayşe Kaya")
             yield Label("Arama yöntemi")
-            yield Select([(ad, k) for k, ad in m.YONTEMLER.items()], value=ayar.get("yontem", "ortak"),
+            yield Select([(ad, k) for k, ad in m.YONTEMLER.items()], value=ayar.get("yontem", "liste"),
                          allow_blank=False, id="k-yontem")
             yield Label("", id="k-url-etiket")
             yield Input(id="k-url")
@@ -888,7 +892,7 @@ class AgSuzgeci(App):
             claude = Text("✗ oturum kapalı", style="red")
         model = m.model_etiketi(self.ayar)
         link_ok = not m.taban_url(self.ayar)[1]
-        yontem = "ortak bağlantılarla" if self.ayar.get("yontem", "ortak") == "ortak" else "bağlantı listesi"
+        yontem = "ortak bağlantılarla" if self.ayar.get("yontem") == "ortak" else "ağ sahibinin bağlantıları"
         d = self.durum
         pano = {"profil": ("● profil bekleniyor", "yellow"), "arama": ("● izleniyor", "green"),
                 "dogrula": ("● doğrulama bekleniyor", "yellow")}.get(
@@ -1456,7 +1460,7 @@ class AgSuzgeci(App):
                     self.call_from_thread(self.bildir, "Sayfalarda kişi bulunamadı. Arama sonuç sayfasını mı kopyaladın?", "warning")
                     return
             self.call_from_thread(self.mesgul, f"{len(d['adaylar'])} kişi sıralanıyor (isimler gönderilmiyor)")
-            sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), self.ayar, self.ag_sahibi())
+            sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), {**self.ayar, "yontem": self._yontem()}, self.ag_sahibi())
             self.call_from_thread(self.sonuc_hazir, sonuc)
         except m.MotorHatasi as e:
             self.call_from_thread(self.bildir, str(e), "error", m.yz_adi(self.ayar))
@@ -1501,7 +1505,10 @@ class AgSuzgeci(App):
         self.detay_ciz()
 
     def _ag_durumu(self, k: dict) -> str:
-        return m.ag_durumu(k, self.ag_sahibi(), self.ayar.get("yontem", "ortak"))
+        return m.ag_durumu(k, self.ag_sahibi(), self._yontem())
+
+    def _yontem(self) -> str:
+        return "ortak" if self.deneme else self.ayar.get("yontem", "liste")  # deneme sayfaları ortak bağlantı biçiminde
 
     def _ortak_mu(self, k: dict) -> bool:
         return self._ag_durumu(k) == "evet"

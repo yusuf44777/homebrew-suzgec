@@ -60,7 +60,7 @@ VARSAYILAN_AYAR = {
     "max_secim": 5,
     "tema_sayisi": 4,
     "kisi_limiti": 2,
-    "yontem": "ortak",
+    "yontem": "liste",
     "yalniz_ag": True,          # "ortak": 2. derece ağ + ortak bağlantılar · "liste": ağ sahibinin bağlantı listesi
     "baglanti_url_ortak": "",   # boşsa IKINCI_DERECE_URL kullanılır
 }
@@ -117,9 +117,12 @@ def ayar_oku() -> dict:
     ayar = dict(VARSAYILAN_AYAR)
     if AYAR.exists():
         try:
-            ayar.update(json.loads(AYAR.read_text(encoding="utf-8")))
+            ham = json.loads(AYAR.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
-            pass
+            ham = {}
+        ayar.update(ham)
+        if "yontem" not in ham:  # eski sürümün ayarı: yöntem yoksa kayıtlı linke bak
+            ayar["yontem"] = "liste" if not taban_url_dogrula(ham.get("baglanti_url", "")) else "ortak"
     return ayar
 
 
@@ -341,7 +344,8 @@ def taban_url_dogrula(url: str) -> str | None:
     if not p.netloc.endswith("linkedin.com") or not p.path.startswith("/search/results/people"):
         return "Bu bir LinkedIn kişi arama linki değil (linkedin.com/search/results/people/… olmalı)."
     if "connectionOf" not in urllib.parse.parse_qs(p.query):
-        return "Linkte ağ sahibinin bağlantı filtresi (connectionOf) yok. Ağ sahibinin profilindeki bağlantı sayısına tıklayıp açılan sayfanın linkini kopyala."
+        return ("Linkte ağ sahibinin bağlantı filtresi (connectionOf) yok. Kişi aramasında Tüm filtreler → "
+                "\"Bağlantıları\" (Connections of) kutusuna ağ sahibinin adını yaz, sonra sayfanın linkini kopyala.")
     return None
 
 
@@ -349,8 +353,8 @@ def taban_url_dogrula(url: str) -> str | None:
 # ortak bağlantılar her sonuç kartında görünür.
 IKINCI_DERECE_URL = "https://www.linkedin.com/search/results/people/?network=%5B%22S%22%5D&origin=FACETED_SEARCH"
 YONTEMLER = {
-    "ortak": "Ortak bağlantılarla (bağlantı listesi gizliyse)",
-    "liste": "Ağ sahibinin bağlantı listesiyle (liste açıksa)",
+    "liste": "Ağ sahibinin bağlantılarında (önerilen)",
+    "ortak": "Ortak bağlantılarla (bağlantı filtresi çalışmazsa)",
 }
 
 

@@ -34,12 +34,12 @@ suzgec            # arayüzü aç
 suzgec kontrol    # kurulumu kontrol et
 ```
 
-İlk açılışta **F2** ile ağ sahibinin adını gir ve arama yöntemini seç. Ağ sahibi, bağlantılarında arama yapacağın kişi; tanıştırma mesajında da bu ad geçer.
+İlk açılışta **F2** ile ağ sahibinin adını gir ve arama linkini yapıştır. Ağ sahibi, bağlantılarında arama yapacağın kişi; tanıştırma mesajında da bu ad geçer.
 
 | Yöntem | Ne zaman | Nasıl çalışır |
 |---|---|---|
-| **Ortak bağlantılarla** (varsayılan) | Ağ sahibi bağlantı listesini gizlemişse | Sen ağ sahibine bağlı olduğun için onun bağlantıları senin 2. derece ağındadır. Arama orada yapılır; LinkedIn ortak bağlantıları her zaman gösterir. Araç her kartın "ortak bağlantı" satırını okur: ağ sahibi geçiyorsa ✓, geçmediği kesinse ✗ (sıralamaya girmez), "ve N diğer" yüzünden belli değilse ?. "?" olanları Sonuçlar'da **D** ile tek sayfayla doğrularsın. Link gerekmez. |
-| **Bağlantı listesiyle** | Liste açıksa | Ağ sahibinin profilinde bağlantı sayısına tıkla, açılan sayfanın linkini yapıştır. Aramalar yalnızca onun bağlantılarında yapılır. |
+| **Ağ sahibinin bağlantılarında** (önerilen) | Neredeyse her zaman; profilinde listesi gizli olsa da çoğu zaman çalışır | LinkedIn kişi aramasında **Tüm filtreler → Bağlantıları** (Connections of) kutusuna ağ sahibinin adını yaz, 1./2./3.+ dereceleri seç, açılan sayfanın linkini F2'ye yapıştır. Aramalar yalnızca onun bağlantılarında yapılır; her sonuç onun bağlantısıdır. |
+| **Ortak bağlantılarla** (yedek) | Bağlantıları filtresi ağ sahibini bulamazsa | Sen ağ sahibine bağlı olduğun için onun bağlantıları senin 2. derece ağındadır. Arama orada yapılır; araç kartların "ortak bağlantı" satırını okur: ağ sahibi geçiyorsa ✓, geçmediği kesinse ✗, belli değilse ? (Sonuçlar'da **D** ile doğrularsın). Link gerekmez. |
 
 Sonra arayüz seni beş adımda götürür: **Profil → Temalar → Arama → Sonuçlar → Mesaj**.
 

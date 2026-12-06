@@ -37,15 +37,16 @@ DONME = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 YARDIM_ADIM = {
     "profil": """## 1 · Profil
 
-Bu adımda Claude'a kim olduğunu ve ne aradığını anlatıyorsun.
+Bu adımda yapay zekâya kim olduğunu ve ne aradığını anlatıyorsun.
 
 1. **Adın soyadın.** Tanıştırma mesajının altına yazılır ve seçim kaydında görünür.
-2. **Ne arıyorsun?** Claude arama temalarını ve sıralamayı buna göre yapar. Listede yoksa *Başka bir şey…* seç ve kendi cümleni yaz.
+2. **Ne arıyorsun?** Yapay zekâ arama temalarını ve sıralamayı buna göre yapar. Listede yoksa *Başka bir şey…* seç ve kendi cümleni yaz.
 3. **Profilin.** İki yol var:
    - **PDF (önerilen):** LinkedIn'de kendi profilinde **Daha fazla → PDF olarak kaydet**. İnen dosyayı bu penceredeki *Profil PDF'i* kutusuna sürükle. Profilin eksiksiz gelir.
    - **Pano:** *Panodan al* düğmesine bas, sonra tarayıcıda kendi profil sayfanda **Cmd+A** ve **Cmd+C** yap.
-4. **Not (isteğe bağlı).** Profilinde olmayan ama Claude'un bilmesini istediğin şeyler. Örnek: "Yaz stajı arıyorum, online olabilir."
-5. **Profilimi incele.** Claude özetini, ilgi alanlarını ve arama temalarını çıkarır. Opus 5.5 ile 20–60 saniye sürer.
+4. **CV (isteğe bağlı ama önerilir).** Herkes LinkedIn'e her şeyi yazmaz. CV'ni (PDF, Word, RTF, ODT ya da metin) *CV* kutusuna sürükle. Yapay zekâ profil ile CV'yi birlikte okur; ikisi çelişirse daha ayrıntılı ve güncel olanı esas alır. Yalnızca CV verip LinkedIn profilini boş da bırakabilirsin. Dosya bilgisayarında metne çevrilir; metin yalnızca seçtiğin yapay zekâ oturumuna (Claude ya da ChatGPT) gider.
+5. **Not (isteğe bağlı).** Profilinde olmayan ama yapay zekânın bilmesini istediğin şeyler. Örnek: "Yaz stajı arıyorum, online olabilir."
+6. **Profilimi incele.** Yapay zekâ özetini, ilgi alanlarını ve arama temalarını çıkarır. Genelde 20–60 saniye sürer.
 """,
     "temalar": """## 2 · Temalar
 
@@ -68,7 +69,7 @@ Her tema, ağ sahibinin bağlantıları içinde **ayrı bir LinkedIn araması**.
 
 Bu adımda LinkedIn'de **sen** geziyorsun. Araç yalnızca linki açıyor ve kopyaladığını okuyor.
 
-1. Tablodan bir arama seç, **Enter**'a bas. Arama tarayıcında açılır ve yalnızca ağ sahibinin bağlantılarını gösterir.
+1. Tablodan bir arama seç, **Enter**'a bas. Arama tarayıcında açılır. *Ortak bağlantılarla* yönteminde senin 2. derece ağın (arkadaşlarının arkadaşları), *bağlantı listesi* yönteminde yalnızca ağ sahibinin bağlantıları gösterilir.
 2. Sonuç sayfasında **Cmd+A**, ardından **Cmd+C** yap. Araç sayfayı kendisi alır ve günlükte "✓ sayfa alındı" yazar.
 3. Sayfanın altındaki **Sonraki** düğmesiyle ikinci sayfaya geç, yine **Cmd+A**, **Cmd+C** yap.
 4. 2–3 sayfa yeterli. Sonra **N** ile sıradaki aramaya geç.
@@ -81,7 +82,7 @@ Notlar:
 """,
     "sonuclar": """## 4 · Sonuçlar
 
-Claude, kopyaladığın sayfalardaki kişileri senin profiline göre sıraladı.
+Yapay zekâ, kopyaladığın sayfalardaki kişileri senin profiline göre sıraladı.
 
 | Tuş | Ne yapar |
 |---|---|
@@ -89,7 +90,8 @@ Claude, kopyaladığın sayfalardaki kişileri senin profiline göre sıraladı.
 | **Boşluk** ya da **Enter** | Kişiyi seç ya da seçimi kaldır |
 | **O** | Kişinin profilini tarayıcıda aç (sen bakıyorsun, otomasyon yok) |
 
-- **Puan**, Claude'un bu kişinin sana uygunluğu için tahminidir. Yalnızca başlığa dayanır, mutlaka profile kendin de bak.
+- **Puan**, yapay zekânın bu kişinin sana uygunluğu için tahminidir. Yalnızca başlığa dayanır, mutlaka profile kendin de bak.
+- **Ortak** sütunu: ✓ ağ sahibinin bu kişiyle ortak bağlantın olarak göründüğünü gösterir. Sayı, kartta yazan ortak bağlantı sayısıdır; ağ sahibi adı görünmüyorsa "ve N diğer" içinde olabilir. Emin olmak için **O** ile profili aç.
 - **Diğer** sütunu bu kişiyi kaç kullanıcının daha seçtiğini gösterir. ⚠ varsa ağ sahibine tek bir ortak tanıştırma önermek daha iyi olur.
 - En fazla 5 kişi seçebilirsin (Ayarlar'dan değişir). Ağ sahibinin zamanı sınırlı.
 """,
@@ -101,7 +103,7 @@ Ağ sahibine gidecek tanıştırma isteği hazır. **Metni istediğin gibi düze
 - **Kaydet:** Mesajı ve her kişi için ilk görüşme sorusunu `secimler/<adın>.md` dosyasına yazar. Seçimlerini ortak kayda ekler; böylece başka kullanıcılar aynı kişiyi seçtiğinde uyarı görür.
 - **Yeni arama:** Oturumu temizler ve baştan başlar.
 
-Mesajı göndermeden önce bir kez oku: Claude'un yazdığı "neden" cümleleri senin ağzından. Sana uymayan bir şey varsa düzelt.
+Mesajı göndermeden önce bir kez oku: yapay zekânın yazdığı "neden" cümleleri senin ağzından. Sana uymayan bir şey varsa düzelt.
 """,
 }
 
@@ -111,8 +113,10 @@ YARDIM_GENEL = {
 **Ağ Süzgeci** senin LinkedIn profilinden ilgi alanlarını çıkarır, ağ sahibinin bağlantıları içinde sana uyan kişileri bulur ve seçtiklerin için ağ sahibine gönderebileceğin bir tanıştırma isteği yazar.
 
 ### İlk kurulum (bir kez)
-1. **Claude Code** kurulu ve giriş yapılmış olmalı. Ayrı bir terminalde `claude auth status` ile kontrol et, giriş yoksa `claude auth login`.
-2. **F2 · Kurulum:** ağ sahibinin bağlantılar sayfasının linkini kaydet. LinkedIn'de profilini aç, bağlantı sayısına tıkla (ör. "500+ bağlantı") ve açılan sayfanın linkini kopyala. Oluşan `ayar.json` dosyasını ekip arkadaşlarına verirsen onlar bu adımı atlar.
+1. **Yapay zekâ oturumu:** iki seçenek var, biri yeter.
+   - **Claude:** Claude Code kurulu olsun, ayrı bir terminalde `claude auth login`.
+   - **ChatGPT:** Codex CLI kurulu olsun (`brew install --cask codex` ya da `npm i -g @openai/codex`), ayrı bir terminalde `codex login` ve ChatGPT hesabınla giriş yap. Sonra **F4 · Ayarlar**'da *Yapay zekâ* olarak ChatGPT'yi seç.
+2. **F2 · Kurulum:** ağ sahibinin adını yaz ve arama yöntemini seç. Bağlantı listesi gizliyse *Ortak bağlantılarla* yöntemi (varsayılan) çalışır, link gerekmez. Liste açıksa *bağlantı listesi* yöntemiyle onun bağlantılar sayfasının linkini yapıştırabilirsin. Oluşan `ayar.json` dosyasını ekip arkadaşlarına verirsen onlar bu adımı atlar.
 
 ### Akış
 **Profil → Temalar → Arama → Sonuçlar → Mesaj.** Soldaki adım listesinden ya da **Ctrl+→ / Ctrl+←** ile gezebilirsin. Henüz açılmamış adımlar soluk görünür.
@@ -125,28 +129,32 @@ Oturum her adımda kaydedilir. Uygulamayı kapatıp açtığında devam etmek is
 """,
     "Nasıl çalışır": """## Nasıl çalışır
 
-1. **Profil:** PDF'in Mac'in kendi PDF okuyucusuyla bilgisayarında metne çevrilir. Claude bundan özet, ilgi alanları ve arama temaları çıkarır.
-2. **Arama:** Her tema için hazır bir LinkedIn arama linki üretilir: ağ sahibinin bağlantıları + anahtar kelimeler. Link **senin tarayıcında** açılır.
+1. **Profil:** PDF'in Mac'in kendi PDF okuyucusuyla bilgisayarında metne çevrilir (CV de öyle). Yapay zekâ bundan özet, ilgi alanları ve arama temaları çıkarır.
+2. **Arama:** Her tema için hazır bir LinkedIn arama linki üretilir: senin 2. derece ağın (ya da ağ sahibinin bağlantı listesi) + anahtar kelimeler. Link **senin tarayıcında** açılır.
+   Bağlantı listesi gizli olsa bile **ortak bağlantılar her zaman görünür**: araç her kartın "ortak bağlantı" satırını okur ve ağ sahibinin geçtiği kişileri ✓ ile işaretler.
 3. **Toplama:** Sen sayfayı kopyalarsın. Araç panodaki HTML'den metni ve profil linklerini çıkarır.
-4. **Ayıklama:** Claude sayfalardaki kişileri listeler. Her kişi doğrulanır: ismi sayfada gerçekten geçmeli, linki sayfada gerçekten bulunmalı. Uydurma kişi giremez.
-5. **Sıralama:** Claude kişileri senin profiline göre puanlar. Bu adımda **isimler gönderilmez**, yalnızca başlık ve konum gider.
+4. **Ayıklama:** Yapay zekâ sayfalardaki kişileri listeler. Her kişi doğrulanır: ismi sayfada gerçekten geçmeli, linki sayfada gerçekten bulunmalı. Uydurma kişi giremez.
+5. **Sıralama:** Yapay zekâ kişileri senin profiline göre puanlar. Bu adımda **isimler gönderilmez**, yalnızca başlık ve konum gider.
 6. **Mesaj:** Seçtiklerin için tanıştırma isteği ve görüşme soruları hazırlanır.
 
-### Claude
-Bu bilgisayarda oturum açık olan **Claude Code** kullanılır (`claude -p`). API anahtarı gerekmez, claude.ai aboneliğiyle çalışır. Ortamda bir API anahtarı tanımlı olsa bile bilerek kullanılmaz.
+### Yapay zekâ: Claude ya da ChatGPT
+Bu bilgisayarda oturum açık olan yapay zekâ kullanılır. API anahtarı gerekmez, aboneliğinle çalışır. Ortamda bir API anahtarı tanımlı olsa bile bilerek kullanılmaz. **F4 · Ayarlar**'dan seçilir.
 
-Varsayılan model **Opus 5.5**, efor **high**. **F4 · Ayarlar**'dan değiştirebilirsin.
+- **Claude** (varsayılan): Claude Code (`claude -p`), claude.ai aboneliği. Varsayılan model **Opus 5.5**, efor **high**.
+- **ChatGPT**: Codex CLI (`codex exec`), ChatGPT hesabı. Model boş bırakılırsa hesabının varsayılanı kullanılır, efor **high**.
 
-Claude araçsız çalışır: dosya okuyamaz, komut çalıştıramaz, internete çıkamaz. Yalnızca verilen metni okuyup JSON döndürür. Konuşmalar diske kaydedilmez.
+İkisi de araçsız çalışır: dosya okuyamaz, komut çalıştıramaz, internete çıkamaz. Yalnızca verilen metni okuyup JSON döndürür. Konuşmalar diske kaydedilmez.
+
+ChatGPT kullanıyorsan: ChatGPT ayarlarında *Veri kontrolleri → Modeli herkes için geliştir* açıksa konuşmalar eğitimde kullanılabilir. Profilini ve başkalarının sayfalarını gönderdiğin için kapatman iyi olur.
 """,
     "Kısayollar": """## Kısayollar
 
 | Tuş | Ne yapar |
 |---|---|
 | **F1** ya da **?** | Yardım (bu pencere) |
-| **F2** | Kurulum: ağ sahibinin adı ve bağlantılar linki |
+| **F2** | Kurulum: ağ sahibinin adı ve arama yöntemi |
 | **F3** | Rapor: kim kimi seçti, çakışmalar |
-| **F4** | Ayarlar: model, efor, kişi sayıları |
+| **F4** | Ayarlar: yapay zekâ (Claude / ChatGPT), model, efor, kişi sayıları |
 | **Ctrl+P** | Komut paleti: her şeye yazarak ulaş |
 | **Ctrl+→ / Ctrl+←** | Sonraki / önceki adım |
 | **Tab / Shift+Tab** | Alanlar arasında gezin |
@@ -172,7 +180,7 @@ LinkedIn, sayfaları otomatik gezen bot ve eklentileri yasaklıyor; bunları kul
 
 ### Gizlilik
 - Pano yalnızca *Panodan al* ve *Arama* adımlarında izlenir. LinkedIn sayfasına benzemeyen içerik alınmaz.
-- Sıralama adımında Claude'a kişilerin isimleri gönderilmez.
+- Sıralama adımında yapay zekâya kişilerin isimleri gönderilmez.
 - Kişilerle iletişim **ağ sahibinin tanıştırmasıyla** kurulur. Listeden bulduğun kişilere doğrudan toplu mesaj atma.
 - `secimler/` klasöründe başkalarının isimleri var. Klasörü herkese açık bir yere yükleme.
 
@@ -182,7 +190,13 @@ LinkedIn ücretsiz hesaplarda çok fazla arama yapılınca aramayı ay sonuna ka
     "Sorun giderme": """## Sorun giderme
 
 **"Claude oturumu açık değil"**
-Ayrı bir terminalde `claude auth login` çalıştır, sonra **Ctrl+P → Claude bağlantısını test et**.
+Ayrı bir terminalde `claude auth login` çalıştır, sonra **Ctrl+P → Yapay zekâ bağlantısını test et**.
+
+**"ChatGPT oturumu açık değil"**
+Ayrı bir terminalde `codex login` çalıştır ve ChatGPT hesabınla giriş yap. `codex login status` "Logged in using ChatGPT" demeli.
+
+**Claude da ChatGPT de yok**
+Birini kurman gerek. ChatGPT'nin ücretsiz hesabı da Codex'e giriş yapabilir ama kullanım sınırı düşüktür.
 
 **Kopyaladım ama alınmadı**
 - Sayfa tam yüklenmeden kopyalamış olabilirsin. Sayfanın altına kaydır, tekrar **Cmd+A**, **Cmd+C** yap.
@@ -196,7 +210,10 @@ Sayfayı tarayıcıda **Cmd+S** ile kaydet (*Web Sayfası, Tümü*), sonra Arama
 Temayı düzenle ve terim sayısını azalt. `OR` büyük harfle yazılmalı.
 
 **Ağ sahibinin bağlantı listesi açılmıyor**
-Ağ sahibi bağlantılarını gizlemiş olabilir ya da onunla bağlantılı değilsin. Bu durumda arama linki çalışmaz.
+Ağ sahibi bağlantılarını gizlemiş. Sorun değil: **F2 · Kurulum**'da *Ortak bağlantılarla* yöntemini seç. Ortak bağlantılar her zaman görünür; araç ağ sahibiyle ortak olan kişileri ✓ ile işaretler.
+
+**Ortak sütununda ✓ az çıkıyor**
+LinkedIn kartta en fazla bir iki ortak bağlantı adı gösterir. Ağ sahibi "ve 5 diğer" içinde kalmış olabilir. Önemli bir kişide **O** ile profilini aç ve ortak bağlantılar satırına tıklayıp bak.
 
 **Çok yavaş**
 **F4 · Ayarlar**'dan eforu *medium* ya da modeli *Sonnet 5.5* yap.
@@ -290,7 +307,9 @@ class HosgeldinEkrani(ModalScreen[str]):
                 "Bu araç LinkedIn profilinden ilgi alanlarını çıkarır, **ağ sahibinin bağlantıları** içinde sana uyan "
                 "kişileri bulur ve seçtiklerin için bir tanıştırma isteği yazar.\n\n"
                 "LinkedIn'de gezinen her zaman **sensin**: araç bot kullanmaz, hesabın risk altında değil.\n\n"
-                "Başlamak için ağ sahibinin bağlantılar sayfasının linki bir kez kaydedilmeli. "
+                "Yapay zekâ olarak bilgisayarındaki **Claude Code** ya da **ChatGPT (Codex CLI)** oturumu kullanılır; "
+                "hangisi varsa o. API anahtarı gerekmez.\n\n"
+                "Başlamak için ağ sahibinin adı bir kez kaydedilmeli; bağlantı listesi gizli olsa da çalışır. "
                 "Önce nasıl çalıştığını görmek istersen deneme modunu aç."
             )
             with Horizontal(classes="butonlar"):
@@ -309,52 +328,103 @@ class HosgeldinEkrani(ModalScreen[str]):
 class KurulumEkrani(ModalScreen[bool]):
     BINDINGS = [Binding("escape", "vazgec", "Vazgeç")]
 
+    ACIKLAMA = {
+        "ortak": (
+            "**Bağlantı listesi gizli olsa da çalışır.** LinkedIn'de bağlantılarını gizleyen birinin listesi görülmez, "
+            "ama **ortak bağlantılar her zaman görünür**. Bu yöntemde aramalar senin 2. derece ağında yapılır "
+            "(arkadaşlarının arkadaşları). Her sonuç kartında \"… ortak bağlantı\" satırı yazar; araç ağ sahibinin adının "
+            "geçtiği kişileri ✓ ile işaretler ve öne alır.\n\n"
+            "**Linki boş bırak**, araç kendisi oluşturur. Açılan arama 2. derece filtresiz gelirse LinkedIn'de bir kişi "
+            "araması yap, filtrelerden **2.** dereceyi seç ve o sayfanın linkini buraya yapıştır."
+        ),
+        "liste": (
+            "**Link nasıl bulunur?** LinkedIn'de ağ sahibinin profilini aç → bağlantı sayısına tıkla "
+            "(ör. *500+ bağlantı*) → açılan sayfanın linkini adres çubuğundan kopyala → buraya yapıştır.\n\n"
+            "Bağlantı sayısına tıklayınca liste açılmıyorsa ağ sahibi bağlantılarını gizlemiştir: "
+            "yukarıdan **ortak bağlantılarla** yöntemini seç."
+        ),
+    }
+
     def compose(self) -> ComposeResult:
         ayar = m.ayar_oku()
         with Vertical(classes="pencere"):
             yield Static("Kurulum", classes="pencere-baslik")
-            yield Label("Ağ sahibinin adı (tanıştırma mesajında böyle geçer)")
-            yield Input(ayar["ag_sahibi"], id="k-ag-sahibi", placeholder="Ör. Ayşe hoca")
-            yield Label("Bağlantılar sayfasının linki")
-            yield Input(ayar["baglanti_url"], id="k-url", placeholder="https://www.linkedin.com/search/results/people/?connectionOf=…")
+            yield Label("Ağ sahibinin adı (LinkedIn'de göründüğü gibi; tanıştırma mesajında da bu ad geçer)")
+            yield Input(ayar["ag_sahibi"], id="k-ag-sahibi", placeholder="Ör. Ayşe Kaya")
+            yield Label("Arama yöntemi")
+            yield Select([(ad, k) for k, ad in m.YONTEMLER.items()], value=ayar.get("yontem", "ortak"),
+                         allow_blank=False, id="k-yontem")
+            yield Label("", id="k-url-etiket")
+            yield Input(id="k-url")
             yield Static("", id="k-dogrulama")
-            yield Markdown(
-                "**Link nasıl bulunur?** LinkedIn'de ağ sahibinin profilini aç → bağlantı sayısına tıkla "
-                "(ör. *500+ bağlantı*) → açılan sayfanın linkini adres çubuğundan kopyala → buraya yapıştır.\n\n"
-                "Liste açılmıyorsa ağ sahibi bağlantılarını gizlemiş olabilir. "
-                "Kaydedilen `ayar.json` dosyasını ekip arkadaşlarına verirsen onlar bu adımı atlar."
-            )
+            yield Markdown("", id="k-aciklama")
+            yield Static("Ayarların ~/.suzgec/ayar.json dosyasında durur; ekip arkadaşlarına verirsen onlar bu adımı atlar.",
+                         classes="aciklama")
             with Horizontal(classes="butonlar"):
                 yield Button("Kaydet", id="kaydet", variant="primary")
                 yield Button("Vazgeç", id="vazgec")
 
     def on_mount(self):
-        self._dogrula(self.query_one("#k-url", Input).value)
+        self._yontem_ciz(self.query_one("#k-yontem", Select).value)
+
+    def _yontem(self) -> str:
+        return self.query_one("#k-yontem", Select).value
+
+    def _yontem_ciz(self, yontem: str):
+        ayar = m.ayar_oku()
+        url = self.query_one("#k-url", Input)
+        if yontem == "liste":
+            self.query_one("#k-url-etiket", Label).update("Ağ sahibinin bağlantılar sayfasının linki")
+            url.placeholder = "https://www.linkedin.com/search/results/people/?connectionOf=…"
+            url.value = ayar.get("baglanti_url", "")
+        else:
+            self.query_one("#k-url-etiket", Label).update("2. derece arama linki (isteğe bağlı)")
+            url.placeholder = "Boş bırak: araç kendisi oluşturur"
+            url.value = ayar.get("baglanti_url_ortak", "")
+        self.query_one("#k-aciklama", Markdown).update(self.ACIKLAMA[yontem])
+        self._dogrula()
+
+    @on(Select.Changed, "#k-yontem")
+    def _yontem_degisti(self, e: Select.Changed):
+        self._yontem_ciz(e.value)
 
     @on(Input.Changed, "#k-url")
-    def _degisti(self, e: Input.Changed):
-        self._dogrula(e.value)
+    def _degisti(self):
+        self._dogrula()
 
-    def _dogrula(self, url: str) -> bool:
-        sorun = m.taban_url_dogrula(url) if url.strip() else "Link henüz girilmedi."
+    def _gecici_ayar(self) -> dict:
+        ayar = m.ayar_oku()
+        ayar["yontem"] = self._yontem()
+        url = self.query_one("#k-url", Input).value.strip()
+        ayar["baglanti_url" if ayar["yontem"] == "liste" else "baglanti_url_ortak"] = url
+        return ayar
+
+    def _dogrula(self) -> bool:
+        ayar = self._gecici_ayar()
+        _, sorun = m.taban_url(ayar)
+        if ayar["yontem"] == "liste" and not ayar["baglanti_url"]:
+            sorun = "Link henüz girilmedi."
         k = self.query_one("#k-dogrulama", Static)
-        k.update(Text("✓ Link geçerli görünüyor", style="green") if not sorun else Text(f"✗ {sorun}", style="yellow"))
+        if sorun:
+            k.update(Text(f"✗ {sorun}", style="yellow"))
+        elif ayar["yontem"] == "ortak" and not ayar["baglanti_url_ortak"]:
+            k.update(Text("✓ Otomatik 2. derece araması kullanılacak", style="green"))
+        else:
+            k.update(Text("✓ Link geçerli görünüyor", style="green"))
         return not sorun
 
     @on(Button.Pressed, "#kaydet")
     def _kaydet(self):
-        url = self.query_one("#k-url", Input).value.strip()
-        if not self._dogrula(url):
-            self.app.notify("Link geçerli değil.", severity="warning", markup=False)
-            return
         ag_sahibi = self.query_one("#k-ag-sahibi", Input).value.strip()
         if not ag_sahibi:
             self.app.notify("Ağ sahibinin adını yaz.", severity="warning", markup=False)
             self.query_one("#k-ag-sahibi", Input).focus()
             return
-        ayar = m.ayar_oku()
+        if not self._dogrula():
+            self.app.notify("Link geçerli değil.", severity="warning", markup=False)
+            return
+        ayar = self._gecici_ayar()
         ayar["ag_sahibi"] = ag_sahibi
-        ayar["baglanti_url"] = url
         m.ayar_yaz(ayar)
         self.dismiss(True)
 
@@ -373,14 +443,23 @@ class AyarlarEkrani(ModalScreen[bool]):
         with Vertical(classes="pencere"):
             yield Static("Ayarlar", classes="pencere-baslik")
             with Grid(id="ayar-form"):
-                yield Label("Model")
+                yield Label("Yapay zekâ")
+                yield Select([(ad, k) for k, ad in m.SAGLAYICILAR.items()], value=m.saglayici(ayar),
+                             allow_blank=False, id="a-saglayici")
+                yield Label("Claude modeli")
                 yield Select([(ad, k) for k, ad in m.MODELLER.items()], value=ayar["model"], allow_blank=False, id="a-model")
-                yield Label("Efor")
+                yield Label("Claude eforu")
                 yield Select([(e, e) for e in m.EFORLAR], value=ayar["efor"], allow_blank=False, id="a-efor")
+                yield Label("ChatGPT modeli")
+                yield Input(ayar.get("codex_model", ""), placeholder="boş = hesabının varsayılanı", id="a-codex-model")
+                yield Label("ChatGPT eforu")
+                yield Select([(e, e) for e in m.CODEX_EFORLAR], value=ayar.get("codex_efor", "high")
+                             if ayar.get("codex_efor") in m.CODEX_EFORLAR else "high", allow_blank=False, id="a-codex-efor")
                 for anahtar, etiket in self.SAYILAR:
                     yield Label(etiket)
                     yield Input(str(ayar[anahtar]), type="integer", id=f"a-{anahtar}")
-            yield Static("Yüksek efor daha iyi sonuç verir ama daha yavaştır. Varsayılan: Opus 5.5 · high.", classes="aciklama")
+            yield Static("Claude için Claude Code (claude auth login), ChatGPT için Codex CLI (codex login) oturumu gerekir. "
+                         "Yüksek efor daha iyi sonuç verir ama daha yavaştır. Varsayılan: Claude Opus 5.5 · high.", classes="aciklama")
             with Horizontal(classes="butonlar"):
                 yield Button("Kaydet", id="kaydet", variant="primary")
                 yield Button("Varsayılana dön", id="varsayilan")
@@ -391,6 +470,9 @@ class AyarlarEkrani(ModalScreen[bool]):
         ayar = m.ayar_oku()
         ayar["model"] = self.query_one("#a-model", Select).value
         ayar["efor"] = self.query_one("#a-efor", Select).value
+        ayar["saglayici"] = self.query_one("#a-saglayici", Select).value
+        ayar["codex_model"] = self.query_one("#a-codex-model", Input).value.strip()
+        ayar["codex_efor"] = self.query_one("#a-codex-efor", Select).value
         for anahtar, _ in self.SAYILAR:
             try:
                 ayar[anahtar] = max(1, int(self.query_one(f"#a-{anahtar}", Input).value))
@@ -403,6 +485,8 @@ class AyarlarEkrani(ModalScreen[bool]):
     def _varsayilan(self):
         self.query_one("#a-model", Select).value = m.VARSAYILAN_AYAR["model"]
         self.query_one("#a-efor", Select).value = m.VARSAYILAN_AYAR["efor"]
+        self.query_one("#a-codex-model", Input).value = ""
+        self.query_one("#a-codex-efor", Select).value = m.VARSAYILAN_AYAR["codex_efor"]
         for anahtar, _ in self.SAYILAR:
             self.query_one(f"#a-{anahtar}", Input).value = str(m.VARSAYILAN_AYAR[anahtar])
 
@@ -530,6 +614,7 @@ class AgSuzgeci(App):
     #pdf { width: 1fr; }
     #not { height: 5; }
     #profil-kaynak { padding: 1 0 0 0; height: auto; }
+    #cv { width: 1fr; }
     #profil-sonuc { border: round $success; padding: 0 1; height: auto; margin-top: 1; }
     #tema-tablo, #arama-tablo { height: auto; max-height: 16; }
     #nasil { border: round $primary; padding: 0 1; height: auto; margin-bottom: 1; }
@@ -581,9 +666,12 @@ class AgSuzgeci(App):
     @staticmethod
     def _bos_durum() -> dict:
         return {"adim": "profil", "ad": "", "amac": m.AMACLAR[0], "amac_diger": "", "not": "",
-                "profil_metni": "", "profil_kaynak": "", "profil": None, "temalar": [], "tema_sayac": 0,
+                "profil_metni": "", "profil_kaynak": "", "cv_metni": "", "cv_kaynak": "", "profil": None, "temalar": [], "tema_sayac": 0,
                 "aktif_tema": None, "sayfalar": [], "adaylar": [], "sonuc": [], "secili": [], "mesaj": "",
                 "kaydedildi": False, "deneme": False}
+
+    def ag_sahibi(self) -> str:
+        return "Ali Örnek" if self.deneme else self.ayar.get("ag_sahibi", "")
 
     def amac(self) -> str:
         d = self.durum
@@ -618,7 +706,7 @@ class AgSuzgeci(App):
     def _adim_profil(self):
         with VerticalScroll(id="adim-profil", classes="adim"):
             yield Static("1 · Profilin", classes="baslik")
-            yield Static("Kim olduğunu ve ne aradığını anlat. Claude profilinden arama temaları çıkaracak. Yardım: F1", classes="aciklama")
+            yield Static("Kim olduğunu ve ne aradığını anlat. Yapay zekâ profilinden ve CV'nden arama temaları çıkaracak. Yardım: F1", classes="aciklama")
             with Grid(id="profil-form"):
                 yield Label("Adın soyadın")
                 yield Input(id="ad", placeholder="Ör. Ayşe Yılmaz")
@@ -631,8 +719,10 @@ class AgSuzgeci(App):
                 with Horizontal(id="pdf-satir"):
                     yield Input(id="pdf", placeholder="LinkedIn → Daha fazla → PDF olarak kaydet; dosyayı buraya sürükle")
                     yield Button("Panodan al", id="pano-profil")
+                yield Label("CV (isteğe bağlı)")
+                yield Input(id="cv", placeholder="PDF, Word ya da metin; CV dosyanı buraya sürükle")
                 yield Label("Not (isteğe bağlı)")
-                yield TextArea(id="not", placeholder="Profilinde olmayan ama Claude'un bilmesini istediğin şeyler")
+                yield TextArea(id="not", placeholder="Profilinde olmayan ama yapay zekânın bilmesini istediğin şeyler")
             yield Static("", id="profil-kaynak")
             with Horizontal(classes="butonlar"):
                 yield Button("Profilimi incele", id="incele", variant="primary")
@@ -707,7 +797,7 @@ class AgSuzgeci(App):
         for tablo, kolonlar in (
             ("#tema-tablo", [("", "a"), ("Tema", "ad"), ("Sorgu", "sorgu"), ("Neden", "neden")]),
             ("#arama-tablo", [("", "aktif"), ("Arama", "ad"), ("Sayfa", "sayfa"), ("Profil linki", "link"), ("Durum", "durum")]),
-            ("#sonuc-tablo", [("✓", "sec"), ("Puan", "puan"), ("Ad Soyad", "ad"), ("Başlık", "baslik"), ("Diğer", "diger")]),
+            ("#sonuc-tablo", [("✓", "sec"), ("Puan", "puan"), ("Ad Soyad", "ad"), ("Başlık", "baslik"), ("Ortak", "ortak"), ("Diğer", "diger")]),
         ):
             t = self.query_one(tablo, DataTable)
             for etiket, anahtar in kolonlar:
@@ -741,13 +831,12 @@ class AgSuzgeci(App):
             self._kurulum_kontrol()
 
     def _kurulum_kontrol(self):
-        if not self.ayar["ag_sahibi"] or m.taban_url_dogrula(self.ayar.get("baglanti_url", "")):
-            self.bildir("Kurulum eksik: ağ sahibinin adı ya da bağlantılar linki kayıtlı değil. F2 ile kurulumu yap ya da Ctrl+P → Deneme modu.",
+        if not self.ayar["ag_sahibi"] or m.taban_url(self.ayar)[1]:
+            self.bildir("Kurulum eksik: ağ sahibinin adı kayıtlı değil. F2 ile kurulumu yap ya da Ctrl+P → Deneme modu.",
                         "warning", "Kurulum gerekli")
 
     def _alt_baslik(self) -> str:
-        model = m.MODELLER.get(self.ayar["model"], self.ayar["model"])
-        alt = f"Ağ: {self.ayar['ag_sahibi'] or '—'} · {model} · {self.ayar['efor']}"
+        alt = f"Ağ: {self.ag_sahibi() or '—'} · {m.model_etiketi(self.ayar)}"
         return f"DENEME MODU · {alt}" if self.deneme else alt
 
     # ------------------------------------------------------------ kenar çubuğu ve durum
@@ -787,19 +876,20 @@ class AgSuzgeci(App):
             claude = Text(f"✓ oturum açık ({c.get('yontem')})", style="green")
         else:
             claude = Text("✗ oturum kapalı", style="red")
-        model = m.MODELLER.get(self.ayar["model"], self.ayar["model"])
-        link_ok = not m.taban_url_dogrula(self.ayar.get("baglanti_url", ""))
+        model = m.model_etiketi(self.ayar)
+        link_ok = not m.taban_url(self.ayar)[1]
+        yontem = "ortak bağlantılarla" if self.ayar.get("yontem", "ortak") == "ortak" else "bağlantı listesi"
         d = self.durum
         pano = {"profil": ("● profil bekleniyor", "yellow"), "arama": ("● izleniyor", "green")}.get(
             self._pano_modu or "", ("○ kapalı", "dim"))
         t = Text()
-        t.append("Claude\n", style="bold")
+        t.append(f"{m.yz_adi(self.ayar)}\n", style="bold")
         t.append_text(claude)
-        t.append(f"\n{model} · {self.ayar['efor']}\n\n", style="")
+        t.append(f"\n{model}\n\n", style="")
         t.append("Ağ sahibi\n", style="bold")
-        t.append(f"{self.ayar['ag_sahibi']}\n" if self.ayar["ag_sahibi"] else "✗ ad yok (F2)\n",
-                 style="" if self.ayar["ag_sahibi"] else "yellow")
-        t.append("✓ bağlantılar linki\n\n" if link_ok else "✗ link yok (F2)\n\n", style="green" if link_ok else "yellow")
+        t.append(f"{self.ag_sahibi()}\n" if self.ag_sahibi() else "✗ ad yok (F2)\n",
+                 style="" if self.ag_sahibi() else "yellow")
+        t.append(f"✓ {yontem}\n\n" if link_ok else "✗ link yok (F2)\n\n", style="green" if link_ok else "yellow")
         t.append("Pano\n", style="bold")
         t.append(pano[0] + "\n\n", style=pano[1])
         t.append("Oturum\n", style="bold")
@@ -813,8 +903,7 @@ class AgSuzgeci(App):
         if self._mesgul:
             self._donme_i = (self._donme_i + 1) % len(DONME)
             sure = int(time.monotonic() - self._mesgul_bas)
-            model = m.MODELLER.get(self.ayar["model"], self.ayar["model"])
-            cubuk.update(Text(f"{DONME[self._donme_i]} {model} ({self.ayar['efor']}): {self._mesgul}… {sure} sn", style="bold"))
+            cubuk.update(Text(f"{DONME[self._donme_i]} {m.model_etiketi(self.ayar)}: {self._mesgul}… {sure} sn", style="bold"))
         elif self._pano_modu == "arama":
             cubuk.update(Text("● Pano izleniyor: LinkedIn sonuç sayfasında Cmd+A, Cmd+C yap", style="green"))
         elif self._pano_modu == "profil":
@@ -882,10 +971,14 @@ class AgSuzgeci(App):
     def action_ayarlar(self):
         def bitti(kaydedildi: bool | None):
             if kaydedildi:
+                onceki = m.saglayici(self.ayar)
                 self.ayar = m.ayar_oku()
                 self.sub_title = self._alt_baslik()
+                if m.saglayici(self.ayar) != onceki:
+                    self.claude_bilgi = {"acik": None}
+                    self.claude_kontrol()
                 self.yan_ciz()
-                self.bildir(f"Ayarlar kaydedildi: {m.MODELLER.get(self.ayar['model'])} · {self.ayar['efor']}")
+                self.bildir(f"Ayarlar kaydedildi: {m.model_etiketi(self.ayar)}")
         self.push_screen(AyarlarEkrani(), bitti)
 
     def action_rapor(self):
@@ -903,11 +996,11 @@ class AgSuzgeci(App):
     def get_system_commands(self, screen):
         yield from super().get_system_commands(screen)
         yield SystemCommand("Yardım", "Bu adımın ve aracın kullanım kılavuzu (F1)", self.action_yardim)
-        yield SystemCommand("Kurulum", "Ağ sahibinin adı ve bağlantılar linki (F2)", self.action_kurulum)
+        yield SystemCommand("Kurulum", "Ağ sahibinin adı ve arama yöntemi (F2)", self.action_kurulum)
         yield SystemCommand("Rapor", "Kim kimi seçti, çakışmalar (F3)", self.action_rapor)
-        yield SystemCommand("Ayarlar", "Model, efor ve kişi sayıları (F4)", self.action_ayarlar)
+        yield SystemCommand("Ayarlar", "Yapay zekâ (Claude / ChatGPT), model, efor, kişi sayıları (F4)", self.action_ayarlar)
         yield SystemCommand("Deneme modu", "Uydurma profil ve sayfalarla LinkedIn'i açmadan dene", self.deneme_baslat)
-        yield SystemCommand("Claude bağlantısını test et", "Oturumu ve seçili modeli küçük bir çağrıyla dene", self.claude_test)
+        yield SystemCommand("Yapay zekâ bağlantısını test et", "Oturumu ve seçili modeli küçük bir çağrıyla dene", self.claude_test)
         yield SystemCommand("Yeni arama", "Oturumu temizle ve baştan başla", self.action_yeni)
         yield SystemCommand("Seçimler klasörünü aç", f"Finder'da aç: {m.SECIM_DIR}", self.klasoru_ac)
         for anahtar, ad in ADIMLAR:
@@ -917,14 +1010,35 @@ class AgSuzgeci(App):
 
     @work(thread=True, group="kontrol")
     def claude_kontrol(self):
-        bilgi = m.claude_durum()
-        self.call_from_thread(self._claude_bilgi, bilgi)
+        bilgi = m.yz_durum(self.ayar)
+        gecis = False
+        if not bilgi["acik"] and m.saglayici(self.ayar) == "claude":
+            diger = m.codex_durum()
+            if diger["acik"]:  # Claude yok ama ChatGPT oturumu var: ona geç
+                ayar = m.ayar_oku()
+                ayar["saglayici"] = "codex"
+                m.ayar_yaz(ayar)
+                self.ayar = ayar
+                bilgi, gecis = diger, True
+        self.call_from_thread(self._claude_bilgi, bilgi, gecis)
 
-    def _claude_bilgi(self, bilgi: dict):
+    def _claude_bilgi(self, bilgi: dict, gecis: bool = False):
         self.claude_bilgi = bilgi
+        self.sub_title = self._alt_baslik()
         self.yan_ciz()
-        if not bilgi["acik"]:
-            self.bildir("Claude Code oturumu kapalı. Ayrı bir terminalde: claude auth login", "error", "Claude")
+        if gecis:
+            self.bildir("Claude oturumu yok ama ChatGPT oturumu açık: ChatGPT kullanılacak. F4 ile değiştirebilirsin.",
+                        "information", "ChatGPT")
+        elif m.saglayici(self.ayar) == "codex":
+            if not bilgi["acik"]:
+                self.bildir("ChatGPT oturumu kapalı. Ayrı bir terminalde: codex login (ya da F4'ten Claude'u seç)",
+                            "error", "ChatGPT")
+            elif bilgi.get("abonelik") != "ChatGPT":
+                self.bildir("Codex, ChatGPT hesabıyla değil (ör. API anahtarıyla) açılmış görünüyor; ücretlendirilebilir.",
+                            "warning", "ChatGPT")
+        elif not bilgi["acik"]:
+            self.bildir("Claude Code oturumu kapalı. Ayrı bir terminalde: claude auth login. "
+                        "Claude yoksa ChatGPT de olur: codex login, sonra F4.", "error", "Claude")
         elif bilgi.get("yontem") != "claude.ai":
             self.bildir("Claude oturumu abonelikle değil, başka bir yöntemle açılmış görünüyor.", "warning", "Claude")
 
@@ -933,10 +1047,10 @@ class AgSuzgeci(App):
         self.call_from_thread(self.mesgul, "bağlantı testi")
         bas = time.monotonic()
         try:
-            m.claude_cagir("Sadece {\"tamam\": true} döndür.",
+            m.yz_cagir("Sadece {\"tamam\": true} döndür.",
                            {"type": "object", "properties": {"tamam": {"type": "boolean"}}, "required": ["tamam"]}, self.ayar)
             sure = time.monotonic() - bas
-            self.call_from_thread(self.bildir, f"Claude çalışıyor ({sure:.1f} sn).", "information", "Bağlantı testi")
+            self.call_from_thread(self.bildir, f"{m.yz_adi(self.ayar)} çalışıyor ({sure:.1f} sn).", "information", "Bağlantı testi")
         except m.MotorHatasi as e:
             self.call_from_thread(self.bildir, str(e), "error", "Bağlantı testi")
         finally:
@@ -1005,6 +1119,18 @@ class AgSuzgeci(App):
         except m.MotorHatasi as h:
             self.bildir(str(h), "error")
 
+    @on(Input.Changed, "#cv")
+    def _cv(self, e: Input.Changed):
+        yol = m.yol_temizle(e.value) if e.value.strip() else None
+        if not yol or not yol.is_file():
+            return
+        try:
+            self.durum["cv_metni"] = m.profil_dosyasi_oku(yol, "CV")
+            self.durum["cv_kaynak"] = f"{yol.name} ({len(self.durum['cv_metni']):,} karakter)".replace(",", ".")
+            self.profil_kaynak_ciz()
+        except m.MotorHatasi as h:
+            self.bildir(str(h), "error")
+
     @on(Button.Pressed, "#pano-profil")
     def _pano_profil(self):
         self.pano_baslat("profil")
@@ -1013,7 +1139,21 @@ class AgSuzgeci(App):
     def profil_kaynak_ciz(self):
         k = self.durum["profil_kaynak"]
         self.query_one("#profil-kaynak", Static).update(
-            Text(f"✓ Profil okundu: {k}", style="green") if k else Text("Profil henüz verilmedi.", style="dim"))
+            self._kaynak_metni())
+
+    def _kaynak_metni(self) -> Text:
+        d = self.durum
+        t = Text()
+        if d["profil_kaynak"]:
+            t.append(f"✓ Profil okundu: {d['profil_kaynak']}", style="green")
+        else:
+            t.append("LinkedIn profili verilmedi.", style="dim")
+        t.append("\n")
+        if d.get("cv_kaynak"):
+            t.append(f"✓ CV okundu: {d['cv_kaynak']}", style="green")
+        else:
+            t.append("CV verilmedi (isteğe bağlı; LinkedIn'de olmayanları yapay zekâ CV'den öğrenir).", style="dim")
+        return t
 
     @on(Button.Pressed, "#incele")
     def _incele(self):
@@ -1028,8 +1168,8 @@ class AgSuzgeci(App):
         if not self.amac():
             self.bildir("Ne aradığını yaz.", "warning")
             return
-        if not d["profil_metni"]:
-            self.bildir("Profilini ver: PDF'i sürükle ya da Panodan al.", "warning")
+        if not d["profil_metni"] and not d.get("cv_metni"):
+            self.bildir("Profilini ya da CV'ni ver: dosyayı sürükle ya da Panodan al.", "warning")
             return
         self.profil_incele_is()
 
@@ -1037,10 +1177,11 @@ class AgSuzgeci(App):
     def profil_incele_is(self):
         self.call_from_thread(self.mesgul, "profilin inceleniyor")
         try:
-            sonuc = m.profili_incele(self.durum["profil_metni"], self.amac(), self.durum["not"], self.ayar)
+            sonuc = m.profili_incele(self.durum["profil_metni"], self.amac(), self.durum["not"], self.ayar,
+                                      cv=self.durum.get("cv_metni", ""))
             self.call_from_thread(self.profil_hazir, sonuc)
         except m.MotorHatasi as e:
-            self.call_from_thread(self.bildir, str(e), "error", "Claude")
+            self.call_from_thread(self.bildir, str(e), "error", m.yz_adi(self.ayar))
         finally:
             self.call_from_thread(self.mesgul, None)
 
@@ -1066,7 +1207,7 @@ class AgSuzgeci(App):
             return
         ilgi = " · ".join(p["ilgi_alanlari"])
         temalar = "\n".join(f"- **{t['ad']}**: {t.get('neden', '')}" for t in p.get("temalar", []))
-        md.update(f"### Claude seni böyle özetledi\n\n{p['ozet']}\n\n**İlgi alanları:** {ilgi}\n\n**Önerilen aramalar**\n\n{temalar}")
+        md.update(f"### {m.yz_adi(self.ayar)} seni böyle özetledi\n\n{p['ozet']}\n\n**İlgi alanları:** {ilgi}\n\n**Önerilen aramalar**\n\n{temalar}")
         md.remove_class("gizli")
         self.query_one("#temalara", Button).remove_class("gizli")
 
@@ -1206,9 +1347,9 @@ class AgSuzgeci(App):
                 self.gunluk("Deneme modu: bu arama için örnek sayfa yok.", "magenta")
             self.arama_ciz()
             return
-        taban = self.ayar.get("baglanti_url", "")
-        if m.taban_url_dogrula(taban):
-            self.bildir("Önce kurulum: ağ sahibinin bağlantılar linkini kaydet (F2).", "warning")
+        taban, sorun = m.taban_url(self.ayar)
+        if sorun or not self.ag_sahibi():
+            self.bildir("Önce kurulum: ağ sahibinin adı ve arama yöntemi (F2).", "warning")
             self.action_kurulum()
             return
         webbrowser.open(m.arama_url(taban, tema["sorgu"]))
@@ -1299,10 +1440,10 @@ class AgSuzgeci(App):
                     self.call_from_thread(self.bildir, "Sayfalarda kişi bulunamadı. Arama sonuç sayfasını mı kopyaladın?", "warning")
                     return
             self.call_from_thread(self.mesgul, f"{len(d['adaylar'])} kişi sıralanıyor (isimler gönderilmiyor)")
-            sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), self.ayar)
+            sonuc = m.sirala(d["adaylar"], d["profil"], self.amac(), self.ayar, self.ag_sahibi())
             self.call_from_thread(self.sonuc_hazir, sonuc)
         except m.MotorHatasi as e:
-            self.call_from_thread(self.bildir, str(e), "error", "Claude")
+            self.call_from_thread(self.bildir, str(e), "error", m.yz_adi(self.ayar))
         finally:
             self.call_from_thread(self.mesgul, None)
 
@@ -1334,13 +1475,23 @@ class AgSuzgeci(App):
             puan_stil = "bold green" if k["puan"] >= 80 else "yellow" if k["puan"] >= 60 else "dim"
             t.add_row(Text("✓", style="bold green") if sec else Text("·", style="dim"),
                       Text(str(k["puan"]), style=puan_stil), Text(k["ad_soyad"], style="bold" if sec else ""),
-                      Text(m.kisalt(k["baslik"], 40)),
+                      Text(m.kisalt(k["baslik"], 30)),
+                      self._ortak_hucre(k),
                       Text(f"{diger}{' ⚠' if diger >= limit else ''}" if diger else "", style="yellow"),
                       key=k["anahtar"])
         if t.row_count:
             t.move_cursor(row=min(eski, t.row_count - 1))
         self.secim_sayac_ciz()
         self.detay_ciz()
+
+    def _ortak_mu(self, k: dict) -> bool:
+        return m.ad_eslesir(self.ag_sahibi(), k.get("ortak", []))
+
+    def _ortak_hucre(self, k: dict) -> Text:
+        if self._ortak_mu(k):
+            return Text("✓", style="bold green")
+        n = k.get("ortak_sayi", 0)
+        return Text(str(n) if n else "", style="dim")
 
     def secim_sayac_ciz(self):
         n, ust = len(self.durum["secili"]), self.ayar["max_secim"]
@@ -1362,6 +1513,14 @@ class AgSuzgeci(App):
         satirlar = [f"## {k['ad_soyad']}", f"**{k['baslik']}**"]
         if k.get("konum"):
             satirlar.append(f"📍 {k['konum']}")
+        ortak, n = k.get("ortak", []), k.get("ortak_sayi", 0)
+        if self._ortak_mu(k):
+            satirlar.append(f"✅ **{self.ag_sahibi()}** ortak bağlantınız görünüyor.")
+        elif ortak or n:
+            satirlar.append(f"❔ Ağ sahibi kartta görünmüyor; \"ve N diğer\" içinde olabilir. **O** ile profili açıp kontrol et.")
+        if ortak or n:
+            ek = f" (+{n - len(ortak)})" if n > len(ortak) else ""
+            satirlar.append(f"**Ortak bağlantılar:** {', '.join(ortak) or '-'}{ek}")
         satirlar += [f"**Puan:** {k['puan']}/100 · **Arama:** {k.get('tema') or '-'}",
                      f"### Neden\n{k['neden']}", f"### İlk soru\n{k['soru']}"]
         if diger:
@@ -1390,6 +1549,9 @@ class AgSuzgeci(App):
             return
         else:
             secili.append(k["anahtar"])
+            if not self._ortak_mu(k):
+                self.bildir(f"{k['ad_soyad']} seçildi. Ağ sahibinin ortak bağlantınız olduğu kartta görünmüyor; "
+                            "tanıştırma istemeden önce O ile profilinden kontrol et.", "warning")
         self.durum["kaydedildi"] = False
         self.sonuclar_ciz()
         self.adimlari_ciz()
@@ -1434,7 +1596,7 @@ class AgSuzgeci(App):
     def mesaj_hazirla(self):
         d = self.durum
         secili = self._secili_kisiler()
-        d["mesaj"] = m.mesaj_olustur(d["ad"], self.ayar["ag_sahibi"], d["profil"], self.amac(), secili)
+        d["mesaj"] = m.mesaj_olustur(d["ad"], self.ag_sahibi(), d["profil"], self.amac(), secili)
         self.mesaj_ciz()
 
     def mesaj_ciz(self):
@@ -1458,7 +1620,7 @@ class AgSuzgeci(App):
         d = self.durum
         metin = self.query_one("#mesaj-metni", TextArea).text
         ilk_kez = not d["kaydedildi"]
-        dosya = m.secimleri_kaydet(d["ad"], self.ayar["ag_sahibi"], metin, self._secili_kisiler(),
+        dosya = m.secimleri_kaydet(d["ad"], self.ag_sahibi(), metin, self._secili_kisiler(),
                                    kayda_yaz=ilk_kez and not self.deneme, deneme=self.deneme)
         d["kaydedildi"] = True
         self.kaydet()
@@ -1485,6 +1647,7 @@ class AgSuzgeci(App):
         self._pano_goruldu.clear()
         self.query_one("#ad", Input).value = ""
         self.query_one("#pdf", Input).value = ""
+        self.query_one("#cv", Input).value = ""
         self.query_one("#not", TextArea).text = ""
         self.query_one("#amac", Select).value = m.AMACLAR[0]
         self.query_one("#arama-log", RichLog).clear()
@@ -1532,18 +1695,27 @@ class AgSuzgeci(App):
 def kontrol():
     """Arayüzsüz kurulum kontrolü."""
     print("Ağ Süzgeci: kontrol\n")
+    ayar = m.ayar_oku()
     c = m.claude_durum()
     if c["acik"]:
         print(f"✓ Claude Code oturumu açık ({c['yontem']}, {c['abonelik']})")
     else:
-        print("✗ Claude Code oturumu kapalı → claude auth login")
-    ayar = m.ayar_oku()
-    print(f"✓ Model: {m.MODELLER.get(ayar['model'], ayar['model'])} · efor: {ayar['efor']}")
-    print("✓ Pano okunabiliyor" if m.pano_sayac().isdigit() else "✗ Pano okunamadı (macOS gerekli)")
-    if m.taban_url_dogrula(ayar["baglanti_url"]):
-        print("✗ Ağ sahibinin bağlantılar linki yok → suzgec açıp F2 · Kurulum")
+        print("· Claude Code oturumu yok → claude auth login")
+    x = m.codex_durum()
+    if x["acik"]:
+        print(f"✓ ChatGPT (Codex CLI) oturumu açık ({x['yontem']})")
     else:
-        print(f"✓ Ağ sahibi: {ayar['ag_sahibi'] or '(ad yok)'}, bağlantılar linki kayıtlı")
+        print("· ChatGPT (Codex CLI) oturumu yok → codex login")
+    secili = m.yz_adi(ayar)
+    if not (x if m.saglayici(ayar) == "codex" else c)["acik"]:
+        print(f"✗ Seçili yapay zekâ ({secili}) kullanılamıyor → oturum aç ya da suzgec içinde F4 · Ayarlar")
+    print(f"✓ Yapay zekâ: {m.model_etiketi(ayar)}")
+    print("✓ Pano okunabiliyor" if m.pano_sayac().isdigit() else "✗ Pano okunamadı (macOS gerekli)")
+    _, sorun = m.taban_url(ayar)
+    if not ayar["ag_sahibi"] or sorun:
+        print(f"✗ Kurulum eksik ({sorun or 'ağ sahibinin adı yok'}) → suzgec açıp F2 · Kurulum")
+    else:
+        print(f"✓ Ağ sahibi: {ayar['ag_sahibi']} · yöntem: {m.YONTEMLER[ayar.get('yontem', 'ortak')]}")
     print(f"✓ Seçim kaydı: {len(m.kaydi_oku())} satır")
     print(f"  Veri klasörü: {m.VERI}")
 

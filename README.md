@@ -2,7 +2,7 @@
 
 Ağ Süzgeci, bir tanıdığının LinkedIn bağlantıları içinde sana uyan kişileri bulan bir terminal aracı. Senin profilinden ilgi alanlarını çıkarır, tanıdığının ağında arama yapar ve kişileri sana uygunluklarına göre sıralar. Seçtiğin kişiler için tanıdığına gönderebileceğin bir tanıştırma isteği de yazar.
 
-Yapay zekâ olarak bilgisayarında açık olan **Claude Code oturumunu** kullanır; varsayılan model Opus 5.5, efor high. API anahtarı gerekmez.
+Yapay zekâ olarak bilgisayarında açık olan **Claude Code** ya da **ChatGPT (Codex CLI)** oturumunu kullanır. API anahtarı gerekmez, aboneliğinle çalışır. Varsayılan: Claude Opus 5.5, efor high.
 
 ## Kurulum
 
@@ -18,7 +18,14 @@ Homebrew yoksa:
 curl -fsSL https://raw.githubusercontent.com/yusuf44777/homebrew-suzgec/main/install.sh | bash
 ```
 
-Bir de **Claude Code** gerekli. [claude.com/claude-code](https://claude.com/claude-code) adresinden kur, sonra bir kez `claude auth login` çalıştır.
+Bir de yapay zekâ oturumu gerekli. Hangisi varsa o yeter:
+
+| | Kur | Giriş |
+|---|---|---|
+| **Claude** | [claude.com/claude-code](https://claude.com/claude-code) | `claude auth login` |
+| **ChatGPT** | `brew install --cask codex` ya da `npm i -g @openai/codex` | `codex login` (ChatGPT hesabınla) |
+
+Claude yoksa ve ChatGPT oturumu açıksa araç kendiliğinden ChatGPT'ye geçer. Elle değiştirmek için **F4 · Ayarlar → Yapay zekâ**.
 
 ## Kullanım
 
@@ -27,18 +34,23 @@ suzgec            # arayüzü aç
 suzgec kontrol    # kurulumu kontrol et
 ```
 
-İlk açılışta **F2** ile iki şey girilir:
-- **Ağ sahibinin adı:** bağlantılarında arama yapacağın kişi. Tanıştırma mesajında bu ad geçer.
-- **Bağlantılar sayfasının linki:** LinkedIn'de bu kişinin profilini aç, bağlantı sayısına tıkla ve açılan sayfanın linkini yapıştır.
+İlk açılışta **F2** ile ağ sahibinin adını gir ve arama yöntemini seç. Ağ sahibi, bağlantılarında arama yapacağın kişi; tanıştırma mesajında da bu ad geçer.
+
+| Yöntem | Ne zaman | Nasıl çalışır |
+|---|---|---|
+| **Ortak bağlantılarla** (varsayılan) | Ağ sahibi bağlantı listesini gizlemişse | Arama senin 2. derece ağında yapılır. LinkedIn ortak bağlantıları her zaman gösterir; araç her kartın "ortak bağlantı" satırını okur ve ağ sahibinin geçtiği kişileri ✓ ile işaretleyip öne alır. Link gerekmez. |
+| **Bağlantı listesiyle** | Liste açıksa | Ağ sahibinin profilinde bağlantı sayısına tıkla, açılan sayfanın linkini yapıştır. Aramalar yalnızca onun bağlantılarında yapılır. |
 
 Sonra arayüz seni beş adımda götürür: **Profil → Temalar → Arama → Sonuçlar → Mesaj**.
+
+Profil adımında LinkedIn profilini (PDF ya da pano), **CV'ni** ya da ikisini birden verebilirsin. Herkes LinkedIn'e her şeyi yazmadığı için CV eklemek çoğu zaman temaları iyileştirir. CV PDF, Word (docx/doc), RTF, ODT ya da düz metin olabilir; bilgisayarında metne çevrilir.
 
 | Tuş | Ne yapar |
 |---|---|
 | **F1** | Yardım: bulunduğun adımın anlatımı, kısayollar, sorun giderme |
-| **F2** | Kurulum: ağ sahibinin adı ve bağlantılar linki |
+| **F2** | Kurulum: ağ sahibinin adı ve arama yöntemi |
 | **F3** | Rapor: kim kimi seçti, çakışmalar |
-| **F4** | Ayarlar: model, efor, kişi sayıları |
+| **F4** | Ayarlar: yapay zekâ (Claude / ChatGPT), model, efor, kişi sayıları |
 | **Ctrl+P** | Komutlar, deneme modu dahil |
 
 Önce nasıl çalıştığını görmek istersen **Ctrl+P → Deneme modu**. Uydurma bir profil ve uydurma sayfalarla, LinkedIn'i açmadan bütün akışı gösterir.
@@ -55,8 +67,9 @@ LinkedIn otomatik gezinen bot ve eklentileri yasaklıyor; bunları kullanan hesa
 ## Gizlilik
 
 - Pano yalnızca profil ve arama adımlarında izlenir. LinkedIn sayfasına benzemeyen içerik alınmaz.
-- Sıralama adımında Claude'a kişilerin isimleri gönderilmez. Claude yalnızca sayfada gerçekten geçen kişileri listeleyebilir.
-- Claude araçsız çalışır: dosya okuyamaz, komut çalıştıramaz. Konuşmalar diske kaydedilmez.
+- Sıralama adımında yapay zekâya kişilerin isimleri gönderilmez. Yapay zekâ yalnızca sayfada gerçekten geçen kişileri listeleyebilir.
+- Yapay zekâ araçsız çalışır: dosya okuyamaz, komut çalıştıramaz. Konuşmalar diske kaydedilmez.
+- ChatGPT kullanıyorsan ChatGPT ayarlarında *Veri kontrolleri → Modeli herkes için geliştir* seçeneğini kapatman önerilir.
 - Ayarların, oturumun ve seçimlerin `~/.suzgec` klasöründe durur. Bu klasör başkalarının isimlerini içerir, herkese açık bir yere yükleme.
 - Kişilerle iletişim **ağ sahibinin tanıştırmasıyla** kurulur. Listeden bulduğun kişilere doğrudan toplu mesaj atma.
 

@@ -17,6 +17,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 import urllib.parse
 from html.parser import HTMLParser
 
@@ -41,15 +42,26 @@ MODELLER = {
 }
 EFORLAR = ["low", "medium", "high", "xhigh", "max"]
 
+SAGLAYICILAR = {
+    "claude": "Claude (Claude Code oturumu)",
+    "codex": "ChatGPT (Codex CLI oturumu)",
+}
+CODEX_EFORLAR = ["low", "medium", "high", "xhigh"]
+
 VARSAYILAN_AYAR = {
     "ag_sahibi": "",
     "baglanti_url": "",
     "model": "claude-opus-5-5",
     "efor": "high",
+    "saglayici": "claude",
+    "codex_model": "",
+    "codex_efor": "high",
     "kisi_sayisi": 15,
     "max_secim": 5,
     "tema_sayisi": 4,
     "kisi_limiti": 2,
+    "yontem": "ortak",          # "ortak": 2. derece ağ + ortak bağlantılar · "liste": ağ sahibinin bağlantı listesi
+    "baglanti_url_ortak": "",   # boşsa IKINCI_DERECE_URL kullanılır
 }
 
 AMACLAR = [
@@ -180,12 +192,28 @@ def pdf_metni(yol: pathlib.Path) -> str:
     return _jxa(kod)
 
 
-def profil_dosyasi_oku(yol: pathlib.Path) -> str:
+TEXTUTIL_UZANTILARI = {".docx", ".doc", ".rtf", ".odt", ".html", ".htm", ".webarchive"}
+
+
+def belge_metni(yol: pathlib.Path) -> str:
+    """PDF, Word (docx/doc), RTF, ODT ya da düz metni macOS araçlarıyla yerelde metne çevirir."""
+    uzanti = yol.suffix.lower()
+    if uzanti == ".pdf":
+        return pdf_metni(yol)
+    if uzanti in TEXTUTIL_UZANTILARI:
+        r = subprocess.run(["textutil", "-convert", "txt", "-stdout", str(yol)], capture_output=True, text=True)
+        return r.stdout
+    if uzanti == ".pages":
+        raise MotorHatasi("Pages dosyası okunamıyor. Pages'te Dosya → Dışa Aktar → PDF ya da Word ile kaydet.")
+    return yol.read_text(encoding="utf-8", errors="replace")
+
+
+def profil_dosyasi_oku(yol: pathlib.Path, ne: str = "Profil") -> str:
     if not yol.exists():
         raise MotorHatasi(f"Dosya bulunamadı: {yol}")
-    metin = pdf_metni(yol) if yol.suffix.lower() == ".pdf" else yol.read_text(encoding="utf-8", errors="replace")
+    metin = belge_metni(yol)
     if len(metin.strip()) < 200:
-        raise MotorHatasi("Profil metni çok kısa ya da okunamadı. Panodan almayı dene.")
+        raise MotorHatasi(f"{ne} metni çok kısa ya da okunamadı. Başka bir biçimde (PDF ya da Word) dene.")
     return metin
 
 
@@ -285,6 +313,38 @@ def taban_url_dogrula(url: str) -> str | None:
     return None
 
 
+# Kullanıcının 2. derece ağı (arkadaşlarının arkadaşları). Bağlantı listesi gizli olsa bile
+# ortak bağlantılar her sonuç kartında görünür.
+IKINCI_DERECE_URL = "https://www.linkedin.com/search/results/people/?network=%5B%22S%22%5D&origin=FACETED_SEARCH"
+YONTEMLER = {
+    "ortak": "Ortak bağlantılarla (bağlantı listesi gizliyse)",
+    "liste": "Ağ sahibinin bağlantı listesiyle (liste açıksa)",
+}
+
+
+def taban_url(ayar: dict) -> tuple[str, str | None]:
+    """Seçili yönteme göre arama tabanı ve varsa sorun."""
+    if ayar.get("yontem") == "liste":
+        url = ayar.get("baglanti_url", "")
+        return url, taban_url_dogrula(url)
+    url = (ayar.get("baglanti_url_ortak") or "").strip() or IKINCI_DERECE_URL
+    p = urllib.parse.urlsplit(url)
+    if not p.netloc.endswith("linkedin.com") or not p.path.startswith("/search/results/people"):
+        return url, "Bu bir LinkedIn kişi arama linki değil (linkedin.com/search/results/people/… olmalı)."
+    return url, None
+
+
+_UNVANLAR = {"abi", "abla", "hoca", "hocam", "bey", "hanim", "dr", "prof", "doc", "sn"}
+
+
+def ad_eslesir(ag_sahibi: str, isimler: list[str]) -> bool:
+    """Ağ sahibinin adı (hitaplar hariç) ortak bağlantı isimlerinden birinde geçiyor mu."""
+    parcalar = [x for x in norm(ag_sahibi).replace(".", " ").split() if x not in _UNVANLAR]
+    if not parcalar:
+        return False
+    return any(all(x in norm(i).replace(".", " ").split() for x in parcalar) for i in isimler)
+
+
 def arama_url(taban: str, sorgu: str) -> str:
     p = urllib.parse.urlsplit(taban)
     q = urllib.parse.parse_qs(p.query, keep_blank_values=True)
@@ -356,6 +416,108 @@ def claude_cagir(istem: str, sema: dict, ayar: dict) -> dict:
     return veri
 
 
+# ------------------------------------------------------------ ChatGPT (Codex CLI)
+
+def codex_yolu() -> str:
+    adaylar = [shutil.which("codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex",
+               str(pathlib.Path.home() / ".local/bin/codex"), str(pathlib.Path.home() / ".npm-global/bin/codex")]
+    for yol in adaylar:
+        if yol and pathlib.Path(yol).exists():
+            return yol
+    raise MotorHatasi("Codex CLI bulunamadı. Kur: brew install --cask codex (ya da npm i -g @openai/codex), "
+                      "sonra: codex login")
+
+
+def _codex_env() -> dict:
+    env = dict(os.environ)
+    for anahtar in ("OPENAI_API_KEY", "CODEX_API_KEY"):  # ChatGPT oturumu kullanılsın
+        env.pop(anahtar, None)
+    return env
+
+
+def codex_durum() -> dict:
+    try:
+        r = subprocess.run([codex_yolu(), "login", "status"], capture_output=True, text=True, timeout=30,
+                           env=_codex_env(), cwd=tempfile.gettempdir())
+        satir = (r.stdout or r.stderr).strip().splitlines()
+        yontem = satir[-1] if satir else "?"
+        return {"acik": r.returncode == 0, "yontem": yontem, "abonelik": "ChatGPT" if "chatgpt" in yontem.lower() else "?"}
+    except (MotorHatasi, subprocess.TimeoutExpired, OSError) as e:
+        return {"acik": False, "yontem": "?", "abonelik": "?", "hata": str(e)}
+
+
+def _katilastir(sema):
+    """OpenAI yapılandırılmış çıktı kuralları: her nesnede additionalProperties false, bütün alanlar zorunlu."""
+    if isinstance(sema, dict):
+        sema = {k: _katilastir(v) for k, v in sema.items() if k not in ("minimum", "maximum")}
+        if sema.get("type") == "object":
+            sema["additionalProperties"] = False
+            sema["required"] = list(sema.get("properties", {}))
+    elif isinstance(sema, list):
+        sema = [_katilastir(x) for x in sema]
+    return sema
+
+
+CODEX_KAPALI = ["shell_tool", "unified_exec", "apps", "plugins", "browser_use", "computer_use", "in_app_browser",
+                "image_generation", "view_image", "hooks", "multi_agent"]
+
+
+def codex_cagir(istem: str, sema: dict, ayar: dict) -> dict:
+    """Oturum açık Codex CLI'ı salt okunur, araçsız, kayıtsız ve JSON şemalı çalıştırır."""
+    with tempfile.TemporaryDirectory(prefix="suzgec-") as bos:
+        sema_yolu = pathlib.Path(bos) / "sema.json"
+        cikti_yolu = pathlib.Path(bos) / "cikti.json"
+        sema_yolu.write_text(json.dumps(_katilastir(sema)))
+        komut = [codex_yolu(), "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules",
+                 "-s", "read-only", "--color", "never", "-C", bos,
+                 "--output-schema", str(sema_yolu), "-o", str(cikti_yolu),
+                 "-c", f"model_reasoning_effort={ayar.get('codex_efor', 'high')}", "-c", "web_search=disabled"]
+        for ozellik in CODEX_KAPALI:
+            komut += ["-c", f"features.{ozellik}=false"]
+        if ayar.get("codex_model"):
+            komut += ["-m", ayar["codex_model"]]
+        komut.append("-")
+        girdi = (SISTEM + "\nHiçbir araç kullanma, dosya okuma, komut çalıştırma; yalnızca istenen JSON'u döndür.\n\n" + istem)
+        try:
+            r = subprocess.run(komut, input=girdi, capture_output=True, text=True, env=_codex_env(), timeout=1200, cwd=bos)
+        except subprocess.TimeoutExpired:
+            raise MotorHatasi("ChatGPT 20 dakikada yanıt vermedi. Ayarlar'dan eforu düşürüp tekrar dene.")
+        metin = cikti_yolu.read_text(encoding="utf-8").strip() if cikti_yolu.exists() else ""
+    if not metin:
+        cikti = (r.stderr or r.stdout or "").strip()
+        if "401" in cikti or "unauthorized" in cikti.lower() or "not logged in" in cikti.lower():
+            raise MotorHatasi("ChatGPT oturumu açık değil. Ayrı bir terminalde çalıştır: codex login")
+        raise MotorHatasi(f"ChatGPT'den yanıt gelmedi: {cikti[-500:]}")
+    try:
+        return json.loads(metin)
+    except json.JSONDecodeError:
+        raise MotorHatasi("ChatGPT JSON yerine düz metin döndürdü. Tekrar dene.")
+
+
+# ------------------------------------------------------------ sağlayıcı seçimi
+
+def saglayici(ayar: dict) -> str:
+    return "codex" if ayar.get("saglayici") == "codex" else "claude"
+
+
+def yz_adi(ayar: dict) -> str:
+    return "ChatGPT" if saglayici(ayar) == "codex" else "Claude"
+
+
+def model_etiketi(ayar: dict) -> str:
+    if saglayici(ayar) == "codex":
+        return f"ChatGPT {ayar.get('codex_model') or '(varsayılan model)'} · {ayar.get('codex_efor', 'high')}"
+    return f"{MODELLER.get(ayar['model'], ayar['model'])} · {ayar['efor']}"
+
+
+def yz_durum(ayar: dict) -> dict:
+    return codex_durum() if saglayici(ayar) == "codex" else claude_durum()
+
+
+def yz_cagir(istem: str, sema: dict, ayar: dict) -> dict:
+    return codex_cagir(istem, sema, ayar) if saglayici(ayar) == "codex" else claude_cagir(istem, sema, ayar)
+
+
 def _dizi(ozellikler: dict, gerekli: list[str]) -> dict:
     return {"type": "array", "items": {"type": "object", "properties": ozellikler, "required": gerekli}}
 
@@ -376,8 +538,9 @@ SEMA_KISILER = {
     "properties": {
         "kisiler": _dizi(
             {"ad_soyad": {"type": "string"}, "baslik": {"type": "string"},
-             "konum": {"type": "string"}, "url": {"type": "string"}},
-            ["ad_soyad", "baslik", "konum", "url"],
+             "konum": {"type": "string"}, "url": {"type": "string"},
+             "ortak": {"type": "array", "items": {"type": "string"}}, "ortak_sayi": {"type": "integer"}},
+            ["ad_soyad", "baslik", "konum", "url", "ortak", "ortak_sayi"],
         )
     },
     "required": ["kisiler"],
@@ -396,17 +559,22 @@ SEMA_SIRA = {
 }
 
 
-def profili_incele(profil: str, amac: str, not_: str, ayar: dict) -> dict:
-    istem = f"""Aşağıda bir kullanıcının LinkedIn profilinin metni var. Kullanıcı, bir tanıdığının (ağ sahibinin) LinkedIn bağlantıları
-içinde kendisi için değerli kişileri arayacak. Amacı: {amac}
+def profili_incele(profil: str, amac: str, not_: str, ayar: dict, cv: str = "") -> dict:
+    kaynaklar = []
+    if profil.strip():
+        kaynaklar.append(f"<linkedin_profili>\n{profil[:30000]}\n</linkedin_profili>")
+    if cv.strip():
+        kaynaklar.append(f"<cv>\n{cv[:30000]}\n</cv>")
+    istem = f"""Aşağıda bir kullanıcının LinkedIn profili ve/veya CV'si var. Kullanıcı, bir tanıdığının (ağ sahibinin) LinkedIn
+bağlantıları içinde kendisi için değerli kişileri arayacak. Amacı: {amac}
 Kullanıcının eklediği not: {not_ or "(yok)"}
+İkisi birden verildiyse birbirini tamamlar: insanlar LinkedIn'e her şeyi eklemez, CV'de projeler, yetenekler ve deneyimler daha
+ayrıntılı olabilir. İkisinden de yararlan; çelişirse daha ayrıntılı ve güncel görünen kaynağı esas al.
 
-<profil>
-{profil[:30000]}
-</profil>
+{chr(10).join(kaynaklar)}
 
 Üret:
-- ozet: Kullanıcıyı 2-3 cümlede anlat (Türkçe; ne yapıyor, neye ilgi duyuyor, ne üretti). Yalnızca profilde yazanlara dayan.
+- ozet: Kullanıcıyı 2-3 cümlede anlat (Türkçe; ne yapıyor, neye ilgi duyuyor, ne üretti). Yalnızca verilen profil ve CV'de yazanlara dayan.
 - ilgi_alanlari: 4-8 kısa ilgi alanı (Türkçe).
 - temalar: en fazla {ayar['tema_sayisi']} arama teması. Her tema ağ sahibinin bağlantıları içinde AYRI bir LinkedIn kişi araması olacak.
   * ad: temanın kısa Türkçe adı (ör. "Diş hekimliğinde yapay zekâ")
@@ -416,7 +584,7 @@ Kullanıcının eklediği not: {not_ or "(yok)"}
   * neden: bu aramanın kullanıcıya neden yarayacağı, tek kısa cümle
   Temaları kullanıcının amacına göre seç: ör. staj arıyorsa kurucular ve işe alım yapan şirketler; bir proje için STK, kamu
   ve alan uzmanları. Çok genel temalar ("manager", "girişimci") koyma."""
-    return claude_cagir(istem, SEMA_PROFIL, ayar)
+    return yz_cagir(istem, SEMA_PROFIL, ayar)
 
 
 def kisileri_cikar(sayfalar: list[dict], ayar: dict, ilerleme=None) -> list[dict]:
@@ -449,9 +617,13 @@ Arama sonucu olan her kişiyi çıkar:
 - baslik: kişinin unvan/başlık satırı (ör. "Head of AI at X"); "Current:" ya da "Şu anda:" satırı varsa onu da ekle
 - konum: varsa, yoksa boş
 - url: o kişinin [[...]] içindeki profil linki, aynen; yoksa boş
-Alma: sayfa menüsü, kopyalayan kişinin kendisi, reklamlar, "ortak bağlantı" olarak anılan kişiler, "LinkedIn Member/Üyesi" gibi
-gizli isimler. Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
-        for k in claude_cagir(istem, SEMA_KISILER, ayar).get("kisiler", []):
+- ortak: kişinin kartındaki "ortak bağlantı / mutual connection" satırında adı geçen kişiler, yalnızca adları (yoksa boş liste)
+- ortak_sayi: o satırdaki toplam ortak bağlantı sayısı (ör. "A ve 3 diğer ortak bağlantı" → 4, "A and B are mutual connections" → 2;
+  satır yoksa 0)
+Alma: sayfa menüsü, kopyalayan kişinin kendisi, reklamlar, "LinkedIn Member/Üyesi" gibi gizli isimler. "Ortak bağlantı" satırında
+anılan kişileri ayrı bir sonuç olarak listeleme; onlar yalnızca ilgili kişinin "ortak" alanına girer.
+Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
+        for k in yz_cagir(istem, SEMA_KISILER, ayar).get("kisiler", []):
             ad = " ".join((k.get("ad_soyad") or "").split())
             if not ad or "linkedin" in norm(ad):
                 continue
@@ -466,23 +638,29 @@ gizli isimler. Metinde olmayan hiçbir kişiyi ya da bilgiyi ekleme."""
             goruldu.add(anahtar)
             tema = next((s.get("tema", "") for s in grup
                          if (url and url in s["linkler"]) or norm(ad) in norm(s["metin"])), "")
+            ortak = [" ".join(o.split()) for o in (k.get("ortak") or [])
+                     if o.strip() and all(x in tum for x in norm(o).split())]  # ortak isimler de sayfada geçmeli
+            ortak_sayi = max(int(k.get("ortak_sayi") or 0), len(ortak))
             kisiler.append({"id": len(kisiler) + 1, "ad_soyad": ad, "baslik": k.get("baslik", ""),
-                            "konum": k.get("konum", ""), "url": url, "anahtar": anahtar, "tema": tema})
+                            "konum": k.get("konum", ""), "url": url, "anahtar": anahtar, "tema": tema,
+                            "ortak": ortak, "ortak_sayi": ortak_sayi})
     return kisiler
 
 
-def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict) -> list[dict]:
-    # Sıralamada isimler gönderilmez: gereksiz, ne kadar az kişisel veri giderse o kadar iyi.
+def sirala(adaylar: list[dict], profil: dict, amac: str, ayar: dict, ag_sahibi: str = "") -> list[dict]:
+    # Sıralamada isimler gönderilmez (ortak bağlantı isimleri dahil): yalnızca "ağ sahibiyle ortak mı" bilgisi gider.
     n = ayar["kisi_sayisi"]
     satirlar = "\n".join(
-        f"{k['id']} | {kisalt(k['baslik'], 160)} | {kisalt(k['konum'], 40)} | tema: {k['tema']}" for k in adaylar
+        f"{k['id']} | {kisalt(k['baslik'], 160)} | {kisalt(k['konum'], 40)} | tema: {k['tema']} | "
+        f"ağ sahibiyle ortak: {'evet' if ad_eslesir(ag_sahibi, k.get('ortak', [])) else '?'}"
+        for k in adaylar
     )
     istem = f"""KULLANICI
 Özet: {profil['ozet']}
 İlgi alanları: {', '.join(profil['ilgi_alanlari'])}
 Amacı: {amac}
 
-AĞ SAHİBİNİN BAĞLANTILARINDAN ADAYLAR (id | başlık | konum | hangi aramada bulundu)
+ADAYLAR (id | başlık | konum | hangi aramada bulundu | ağ sahibi bu kişiyle ortak bağlantı olarak görünüyor mu)
 <adaylar>
 {satirlar}
 </adaylar>
@@ -494,8 +672,10 @@ Bu kullanıcı için en değerli en fazla {n} kişiyi seç, en uygundan başlaya
   (ör. "Klinik yapay zekâ ürünlerinin hastanede nasıl benimsendiğini ondan öğrenmek isterim."). Bu cümle ağ sahibine gidecek
   mesaja aynen girecek. Yalnızca verilen başlığa dayan; kişi hakkında verilmeyen bir şey uydurma.
 - soru: Kullanıcı bu kişiyle 15 dakika konuşabilse soracağı somut, kişiye özel ilk soru (Türkçe)
+Tanıştırma ağ sahibi üzerinden istenecek: "ağ sahibiyle ortak: evet" olanlara ulaşmak daha kolay, benzer uygunluktakiler
+arasında bunları öne al. "?" olanları eleme, yalnızca önceliğini biraz düşür.
 Gerçekten uygun kişi azsa daha az döndür; zayıf eşleşmeleri koyma."""
-    veri = claude_cagir(istem, SEMA_SIRA, ayar)
+    veri = yz_cagir(istem, SEMA_SIRA, ayar)
     gecerli = {k["id"]: k for k in adaylar}
     goruldu, sonuc = set(), []
     for s in veri.get("secimler", []):

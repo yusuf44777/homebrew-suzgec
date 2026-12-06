@@ -3,8 +3,8 @@ class Suzgec < Formula
 
   desc "Bir tanıdığının LinkedIn ağında sana uygun kişileri bulan terminal aracı"
   homepage "https://github.com/yusuf44777/homebrew-suzgec"
-  url "https://github.com/yusuf44777/homebrew-suzgec/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "ca9547349ad332b4645e0a168cb311dba3dfd281d2edfeafb7770ef4aea73747"
+  url "https://github.com/yusuf44777/homebrew-suzgec/archive/refs/tags/v0.2.0.tar.gz"
+  sha256 "107b82045344da778199db508ace978f5d45fdfdf2a09927be2967f69660f767"
 
   depends_on "python@3.15"
   depends_on :macos
@@ -63,8 +63,9 @@ class Suzgec < Formula
       Başlatmak için:  suzgec
       Kontrol için:    suzgec kontrol
 
-      Claude Code kurulu ve giriş yapılmış olmalı (API anahtarı gerekmez):
-        https://claude.com/claude-code  →  claude auth login
+      Yapay zekâ oturumu gerekli (API anahtarı gerekmez), biri yeter:
+        Claude:   https://claude.com/claude-code  →  claude auth login
+        ChatGPT:  brew install --cask codex        →  codex login
 
       Ayarların ve seçimlerin ~/.suzgec klasöründe durur; güncellemede silinmez.
     EOS

@@ -196,7 +196,7 @@ Ayrı bir terminalde `claude auth login` çalıştır, sonra **Ctrl+P → Yapay 
 Ayrı bir terminalde `codex login` çalıştır ve ChatGPT hesabınla giriş yap. `codex login status` "Logged in using ChatGPT" demeli.
 
 **Claude da ChatGPT de yok**
-Birini kurman gerek. ChatGPT'nin ücretsiz hesabı da Codex'e giriş yapabilir ama kullanım sınırı düşüktür.
+Birini kurman gerek. Codex'in hangi ChatGPT planlarında açık olduğu zamanla değişebiliyor; `codex login` girişi kabul etmezse Claude'u kullan.
 
 **Kopyaladım ama alınmadı**
 - Sayfa tam yüklenmeden kopyalamış olabilirsin. Sayfanın altına kaydır, tekrar **Cmd+A**, **Cmd+C** yap.

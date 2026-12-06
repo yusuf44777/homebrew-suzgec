@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "suzgec"
+dynamic = ["version"]
+description = "Ağ Süzgeci: bir tanıdığının LinkedIn ağında sana uygun kişileri bulan terminal aracı (Claude Code ile)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["textual>=8,<9"]
+
+[project.scripts]
+suzgec = "suzgec.app:main"
+
+[tool.hatch.version]
+path = "suzgec/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["suzgec"]

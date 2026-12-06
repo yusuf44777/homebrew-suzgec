@@ -1,0 +1,23 @@
+ÖRNEK PROFİL (uydurma, test içindir)
+
+Ayşe Deneme
+Diş Hekimliği Öğrencisi | Dental AI
+İstanbul, Türkiye
+
+Hakkında
+Örnek Üniversitesi Diş Hekimliği Fakültesi 4. sınıf öğrencisiyim. Panoramik röntgenlerde çürük tespiti yapan
+bir yapay zekâ prototipi geliştiriyorum. Kırsal bölgelerde çocukların ağız sağlığına erişimini artırmak için
+gönüllü tarama projeleri yürütüyorum.
+
+Deneyim
+Kurucu Ortak – DişRadar (prototip), 2025 – günümüz
+  Panoramik röntgenlerde derin öğrenme ile çürük ve kemik kaybı tespiti.
+Gönüllü Koordinatör – Gülen Çocuklar Ağız Sağlığı Projesi, 2024 – günümüz
+  3 ilde 1.200 çocuğa ağız sağlığı taraması ve eğitim.
+Araştırma Stajyeri – Örnek Üniversitesi Periodontoloji AD, 2024
+
+Eğitim
+Örnek Üniversitesi, Diş Hekimliği (DDS), 2022 – 2027
+
+Yetenekler
+Python, PyTorch, Görüntü İşleme, Halk Sağlığı, Proje Yönetimi

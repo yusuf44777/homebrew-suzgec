@@ -16,6 +16,7 @@ import webbrowser
 
 from rich.text import Text
 from textual import on, work
+from textual.css.query import NoMatches
 from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding
 from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
@@ -1008,7 +1009,10 @@ class AgSuzgeci(App):
         self.query_one("#yan-durum", Static).update(t)
 
     def _durum_cubugu_ciz(self):
-        cubuk = self.query_one("#durum-cubugu", Static)
+        try:
+            cubuk = self.query_one("#durum-cubugu", Static)
+        except NoMatches:  # kapanırken zamanlayıcı bir kez daha tetiklenebilir
+            return
         if self._mesgul:
             self._donme_i = (self._donme_i + 1) % len(DONME)
             sure = int(time.monotonic() - self._mesgul_bas)

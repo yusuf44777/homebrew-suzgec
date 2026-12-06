@@ -3,8 +3,8 @@ class Suzgec < Formula
 
   desc "Bir tanıdığının LinkedIn ağında sana uygun kişileri bulan terminal aracı"
   homepage "https://github.com/yusuf44777/homebrew-suzgec"
-  url "https://github.com/yusuf44777/homebrew-suzgec/archive/refs/tags/v0.4.0.tar.gz"
-  sha256 "08e59c64b7379b36f0f58141b42f63002d734ecb39702ddd55fd1126f93f4d53"
+  url "https://github.com/yusuf44777/homebrew-suzgec/archive/refs/tags/v0.5.0.tar.gz"
+  sha256 "f1b04e27b690eca3da11139c25d423d6977668e4b6213711202fe8580bfd0f2d"
 
   depends_on "python@3.15"
   depends_on :macos

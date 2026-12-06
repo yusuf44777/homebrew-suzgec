@@ -6,6 +6,8 @@ Yapay zekâ olarak bilgisayarında açık olan **Claude Code** ya da **ChatGPT (
 
 ## Kurulum
 
+### macOS
+
 Homebrew varsa:
 
 ```
@@ -18,11 +20,23 @@ Homebrew yoksa:
 curl -fsSL https://raw.githubusercontent.com/yusuf44777/homebrew-suzgec/main/install.sh | bash
 ```
 
+### Windows 10/11
+
+PowerShell'i aç ve çalıştır:
+
+```
+irm https://raw.githubusercontent.com/yusuf44777/homebrew-suzgec/main/install.ps1 | iex
+```
+
+Sonra **yeni** bir terminal penceresinde `suzgec`. Windows Terminal önerilir. Windows'ta kısayollarda **Cmd** yerine **Ctrl** kullanılır (sayfayı kopyalamak için Ctrl+A, Ctrl+C).
+
+### Yapay zekâ oturumu
+
 Bir de yapay zekâ oturumu gerekli. Hangisi varsa o yeter:
 
 | | Kur | Giriş |
 |---|---|---|
-| **Claude** | [claude.com/claude-code](https://claude.com/claude-code) | `claude auth login` |
+| **Claude** | macOS: `curl -fsSL https://claude.ai/install.sh \| bash` · Windows: `irm https://claude.ai/install.ps1 \| iex` | `claude auth login` |
 | **ChatGPT** | `brew install --cask codex` ya da `npm i -g @openai/codex` | `codex login` (ChatGPT hesabınla) |
 
 Claude yoksa ve ChatGPT oturumu açıksa araç kendiliğinden ChatGPT'ye geçer. Elle değiştirmek için **F4 · Ayarlar → Yapay zekâ**.
@@ -43,7 +57,7 @@ suzgec kontrol    # kurulumu kontrol et
 
 Sonra arayüz seni beş adımda götürür: **Profil → Temalar → Arama → Sonuçlar → Mesaj**.
 
-Profil adımında LinkedIn profilini (PDF ya da pano), **CV'ni** ya da ikisini birden verebilirsin. Herkes LinkedIn'e her şeyi yazmadığı için CV eklemek çoğu zaman temaları iyileştirir. CV PDF, Word (docx/doc), RTF, ODT ya da düz metin olabilir; bilgisayarında metne çevrilir.
+Profil adımında LinkedIn profilini (PDF ya da pano), **CV'ni** ya da ikisini birden verebilirsin. Herkes LinkedIn'e her şeyi yazmadığı için CV eklemek çoğu zaman temaları iyileştirir. CV PDF, Word (docx; macOS'ta eski doc da), RTF, ODT ya da düz metin olabilir; bilgisayarında metne çevrilir.
 
 | Tuş | Ne yapar |
 |---|---|
@@ -61,7 +75,7 @@ LinkedIn otomatik gezinen bot ve eklentileri yasaklıyor; bunları kullanan hesa
 
 - LinkedIn'de gezinen sensin, kendi tarayıcınla.
 - Araç yalnızca arama linkini tarayıcında açar.
-- Sonuç sayfasını sen kopyalarsın (Cmd+A, Cmd+C). Araç kopyaladığını bilgisayarında okur.
+- Sonuç sayfasını sen kopyalarsın (Cmd+A, Cmd+C; Windows'ta Ctrl+A, Ctrl+C). Araç kopyaladığını bilgisayarında okur.
 - Bot, Chromium, çerez ya da LinkedIn'e otomatik istek yok.
 
 ## Gizlilik
@@ -70,7 +84,7 @@ LinkedIn otomatik gezinen bot ve eklentileri yasaklıyor; bunları kullanan hesa
 - Sıralama adımında yapay zekâya kişilerin isimleri gönderilmez. Yapay zekâ yalnızca sayfada gerçekten geçen kişileri listeleyebilir.
 - Yapay zekâ araçsız çalışır: dosya okuyamaz, komut çalıştıramaz. Konuşmalar diske kaydedilmez.
 - ChatGPT kullanıyorsan ChatGPT ayarlarında *Veri kontrolleri → Modeli herkes için geliştir* seçeneğini kapatman önerilir.
-- Ayarların, oturumun ve seçimlerin `~/.suzgec` klasöründe durur. Bu klasör başkalarının isimlerini içerir, herkese açık bir yere yükleme.
+- Ayarların, oturumun ve seçimlerin `~/.suzgec` (Windows'ta `%USERPROFILE%\.suzgec`) klasöründe durur. Bu klasör başkalarının isimlerini içerir, herkese açık bir yere yükleme.
 - Kişilerle iletişim **ağ sahibinin tanıştırmasıyla** kurulur. Listeden bulduğun kişilere doğrudan toplu mesaj atma.
 
 ## Güncelleme ve kaldırma
@@ -79,6 +93,8 @@ LinkedIn otomatik gezinen bot ve eklentileri yasaklıyor; bunları kullanan hesa
 brew update && brew upgrade suzgec   # güncelle (önce brew update, yoksa eski sürüm görünür)
 brew uninstall suzgec                # kaldır (verilerin ~/.suzgec klasöründe kalır)
 ```
+
+Windows'ta (ya da uv ile kurduysan): güncellemek için kurulum komutunu tekrar çalıştır, kaldırmak için `uv tool uninstall suzgec`.
 
 ## Geliştirme
 

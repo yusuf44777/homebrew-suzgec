@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -28,6 +29,36 @@ from textual.widgets.option_list import Option
 
 from . import __version__
 from . import motor as m
+
+MAC = sys.platform == "darwin"
+WINDOWS = sys.platform == "win32"
+
+# macOS dışında kısayollar ve adlar: Cmd → Ctrl, Finder → Dosya Gezgini …
+_MAC_DISI = [
+    ("Cmd+", "Ctrl+"),
+    ("PDF'in Mac'in kendi PDF okuyucusuyla bilgisayarında metne çevrilir", "PDF'in bilgisayarında, yerelde metne çevrilir"),
+    ("Mac'te F tuşları için **fn** tuşuna basman gerekebilir.",
+     "Dizüstü bilgisayarlarda F tuşları için **Fn** tuşuna basman gerekebilir."),
+    ("(`brew install --cask codex` ya da `npm i -g @openai/codex`)", "(`npm i -g @openai/codex`)"),
+]
+_WINDOWS_ADLAR = [
+    ("Finder'da", "Dosya Gezgini'nde"),
+    ("Finder", "Dosya Gezgini"),
+    ("~/.suzgec/ayar.json", "%USERPROFILE%\\.suzgec\\ayar.json"),
+]
+_LINUX_ADLAR = [("Finder'da", "dosya yöneticisinde"), ("Finder", "dosya yöneticisi")]
+
+
+def tus(s: str, mac: bool | None = None, windows: bool | None = None) -> str:
+    """Kullanıcıya gösterilen metni işletim sistemine uyarlar; macOS'ta metni olduğu gibi bırakır."""
+    mac = MAC if mac is None else mac
+    windows = WINDOWS if windows is None else windows
+    if mac:
+        return s
+    for eski, yeni in _MAC_DISI + (_WINDOWS_ADLAR if windows else _LINUX_ADLAR):
+        s = s.replace(eski, yeni)
+    return s
+
 
 ADIMLAR = [("profil", "Profil"), ("temalar", "Temalar"), ("arama", "Arama"), ("sonuclar", "Sonuçlar"), ("mesaj", "Mesaj")]
 DONME = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
@@ -235,6 +266,9 @@ Kopyaladığın sayfayı **Cmd+S** ile kaydedip ekiple paylaş, ayıklama düzel
 """,
 }
 
+YARDIM_ADIM = {k: tus(v) for k, v in YARDIM_ADIM.items()}
+YARDIM_GENEL = {k: tus(v) for k, v in YARDIM_GENEL.items()}
+
 
 # ====================================================================== tablolar
 
@@ -372,7 +406,7 @@ class KurulumEkrani(ModalScreen[bool]):
             yield Input(id="k-url")
             yield Static("", id="k-dogrulama")
             yield Markdown("", id="k-aciklama")
-            yield Static("Ayarların ~/.suzgec/ayar.json dosyasında durur; ekip arkadaşlarına verirsen onlar bu adımı atlar.",
+            yield Static(tus("Ayarların ~/.suzgec/ayar.json dosyasında durur; ekip arkadaşlarına verirsen onlar bu adımı atlar."),
                          classes="aciklama")
             with Horizontal(classes="butonlar"):
                 yield Button("Kaydet", id="kaydet", variant="primary")
@@ -621,9 +655,10 @@ class DosyaEkrani(ModalScreen[str | None]):
     def compose(self) -> ComposeResult:
         with Vertical(classes="pencere"):
             yield Static("Dosyadan sayfa ekle", classes="pencere-baslik")
-            yield Static("Tarayıcıda Cmd+S ile kaydettiğin arama sonuç sayfasını buraya sürükle ya da yolunu yapıştır. "
-                         "Sayfa, tabloda seçili aramaya eklenir.", classes="aciklama")
-            yield Input(id="d-yol", placeholder="/Users/…/LinkedIn araması.html")
+            yield Static(tus("Tarayıcıda Cmd+S ile kaydettiğin arama sonuç sayfasını buraya sürükle ya da yolunu yapıştır. "
+                             "Sayfa, tabloda seçili aramaya eklenir."), classes="aciklama")
+            yield Input(id="d-yol", placeholder="C:\\Users\\…\\LinkedIn araması.html" if WINDOWS
+                        else "/Users/…/LinkedIn araması.html")
             with Horizontal(classes="butonlar"):
                 yield Button("Ekle", id="ekle", variant="primary")
                 yield Button("Vazgeç", id="vazgec")
@@ -737,6 +772,7 @@ class AgSuzgeci(App):
             m.oturum_kaydet(self.durum)
 
     def bildir(self, mesaj: str, seviye: str = "information", baslik: str = "", sure: float | None = None):
+        mesaj = tus(mesaj)
         if sure:
             self.notify(mesaj, title=baslik, severity=seviye, markup=False, timeout=sure)
         else:
@@ -811,12 +847,12 @@ class AgSuzgeci(App):
     def _adim_arama(self):
         with Vertical(id="adim-arama", classes="adim"):
             yield Static("3 · Arama", classes="baslik")
-            yield Static(
+            yield Static(tus(
                 "[b]1.[/] Bir arama seç, [b]Enter[/]: tarayıcında açılır.   "
                 "[b]2.[/] Sonuç sayfasında [b]Cmd+A[/], [b]Cmd+C[/]: araç sayfayı alır.   "
                 "[b]3.[/] [i]Sonraki[/] sayfaya geç, tekrarla (2–3 sayfa yeter).   "
                 "[b]4.[/] [b]N[/]: sıradaki arama. Her temayı aramak zorunda değilsin; tek tema da yeter.\n"
-                "[dim]LinkedIn'de geziyorsun; araç yalnızca link açar ve kopyaladığını okur. Bot yok, hesap riski yok.[/]",
+                "[dim]LinkedIn'de geziyorsun; araç yalnızca link açar ve kopyaladığını okur. Bot yok, hesap riski yok.[/]"),
                 id="nasil",
             )
             yield AramaTablosu(id="arama-tablo", cursor_type="row", zebra_stripes=True)
@@ -980,12 +1016,12 @@ class AgSuzgeci(App):
             for kutu in self.query(".ilerleme-yazi"):
                 kutu.update(Text(f"{yazi}\nÇalışıyor, bekle. Pencereyi kapatma; diğer adımlara bakabilirsin.", style=""))
         elif self._pano_modu == "arama":
-            cubuk.update(Text("● Pano izleniyor: LinkedIn sonuç sayfasında Cmd+A, Cmd+C yap", style="green"))
+            cubuk.update(Text(tus("● Pano izleniyor: LinkedIn sonuç sayfasında Cmd+A, Cmd+C yap"), style="green"))
         elif self._pano_modu == "dogrula":
-            cubuk.update(Text("● Doğrulama bekleniyor: açılan ortak bağlantılar sayfasında Cmd+A, Cmd+C yap",
+            cubuk.update(Text(tus("● Doğrulama bekleniyor: açılan ortak bağlantılar sayfasında Cmd+A, Cmd+C yap"),
                               style="yellow"))
         elif self._pano_modu == "profil":
-            cubuk.update(Text("● Profil bekleniyor: kendi LinkedIn profil sayfanda Cmd+A, Cmd+C yap", style="yellow"))
+            cubuk.update(Text(tus("● Profil bekleniyor: kendi LinkedIn profil sayfanda Cmd+A, Cmd+C yap"), style="yellow"))
         else:
             cubuk.update(Text("F1 yardım · Ctrl+P komutlar · F2 kurulum · F4 ayarlar", style="dim"))
 
@@ -1074,7 +1110,15 @@ class AgSuzgeci(App):
 
     def klasoru_ac(self):
         m.veri_hazirla()
-        subprocess.run(["open", str(m.SECIM_DIR)])
+        if MAC:
+            subprocess.run(["open", str(m.SECIM_DIR)])
+        elif WINDOWS:
+            os.startfile(str(m.SECIM_DIR))
+        else:
+            try:
+                subprocess.run(["xdg-open", str(m.SECIM_DIR)])
+            except FileNotFoundError:
+                self.bildir(f"Klasör: {m.SECIM_DIR}")
 
     def action_cikis(self):
         self.pano_durdur()
@@ -1090,7 +1134,7 @@ class AgSuzgeci(App):
         yield SystemCommand("Deneme modu", "Uydurma profil ve sayfalarla LinkedIn'i açmadan dene", self.deneme_baslat)
         yield SystemCommand("Yapay zekâ bağlantısını test et", "Oturumu ve seçili modeli küçük bir çağrıyla dene", self.claude_test)
         yield SystemCommand("Yeni arama", "Oturumu temizle ve baştan başla", self.action_yeni)
-        yield SystemCommand("Seçimler klasörünü aç", f"Finder'da aç: {m.SECIM_DIR}", self.klasoru_ac)
+        yield SystemCommand("Seçimler klasörünü aç", tus(f"Finder'da aç: {m.SECIM_DIR}"), self.klasoru_ac)
         for anahtar, ad in ADIMLAR:
             yield SystemCommand(f"Adıma git: {ad}", f"{ad} adımına geç", lambda a=anahtar: self.adima_git(a))
 
@@ -1445,7 +1489,7 @@ class AgSuzgeci(App):
     def gunluk(self, mesaj: str, stil: str = ""):
         saat = time.strftime("%H:%M:%S")
         satir = Text(f"{saat}  ", style="dim")
-        satir.append(mesaj, style=stil)
+        satir.append(tus(mesaj), style=stil)
         self.query_one("#arama-log", RichLog).write(satir)
 
     def arama_ac(self, tema: dict):
@@ -1651,8 +1695,8 @@ class AgSuzgeci(App):
         elif durum == "hayir":
             satirlar.append(f"❌ **{self.ag_sahibi()}** bu kişinin bağlantısı değil; tanıştırma isteyemezsin.")
         else:
-            satirlar.append(f"❔ Ağ sahibi kartta görünmüyor, \"ve N diğer\" içinde olabilir. **D** ile doğrula: "
-                            "ortak bağlantılar sayfası onun adıyla açılır, sen Cmd+A, Cmd+C yaparsın.")
+            satirlar.append(tus(f"❔ Ağ sahibi kartta görünmüyor, \"ve N diğer\" içinde olabilir. **D** ile doğrula: "
+                                "ortak bağlantılar sayfası onun adıyla açılır, sen Cmd+A, Cmd+C yaparsın."))
         if ortak or n:
             ek = f" (+{n - len(ortak)})" if n > len(ortak) else ""
             satirlar.append(f"**Ortak bağlantılar:** {', '.join(ortak) or '-'}{ek}")
@@ -1924,7 +1968,11 @@ def kontrol():
     if not (x if m.saglayici(ayar) == "codex" else c)["acik"]:
         print(f"✗ Seçili yapay zekâ ({secili}) kullanılamıyor → oturum aç ya da suzgec içinde F4 · Ayarlar")
     print(f"✓ Yapay zekâ: {m.model_etiketi(ayar)}")
-    print("✓ Pano okunabiliyor" if m.pano_sayac().isdigit() else "✗ Pano okunamadı (macOS gerekli)")
+    if MAC:
+        print("✓ Pano okunabiliyor" if m.pano_sayac().isdigit() else "✗ Pano okunamadı (macOS gerekli)")
+    else:
+        print("✓ Pano okunabiliyor" if m.pano_sayac().isdigit() else
+              "✗ Pano okunamadı (pano izleme yalnızca macOS ve Windows'ta çalışır; sayfayı kaydedip F ile ekle)")
     _, sorun = m.taban_url(ayar)
     if not ayar["ag_sahibi"] or sorun:
         print(f"✗ Kurulum eksik ({sorun or 'ağ sahibinin adı yok'}) → suzgec açıp F2 · Kurulum")
@@ -1935,6 +1983,12 @@ def kontrol():
 
 
 def main():
+    if WINDOWS:  # çıktı yönlendirilince eski kod sayfası ✓ gibi karakterlerde hata vermesin
+        for akis in (sys.stdout, sys.stderr):
+            try:
+                akis.reconfigure(errors="replace")
+            except (AttributeError, ValueError):
+                pass
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg == "kontrol":
         kontrol()

@@ -17,10 +17,17 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.parse
 from html.parser import HTMLParser
+from xml.etree import ElementTree
+
+MAC = sys.platform == "darwin"
+WINDOWS = sys.platform == "win32"
 
 PAKET = pathlib.Path(__file__).resolve().parent
 ORNEK = PAKET / "ornek"
@@ -129,10 +136,30 @@ def kisalt(s: str, n: int) -> str:
 
 def yol_temizle(s: str) -> pathlib.Path:
     """Terminale sürüklenen dosya yolunu (tırnaklı ya da kaçışlı boşluklu) temizler."""
+    if WINDOWS:
+        return pathlib.Path(windows_yol_metni(s)).expanduser()
     s = s.strip().strip("'\"").replace("\\ ", " ")
     if s.startswith("file://"):
         s = urllib.parse.unquote(s[7:])
     return pathlib.Path(s).expanduser()
+
+
+def windows_yol_metni(s: str) -> str:
+    """Windows'ta sürüklenen/yapıştırılan yol: "C:\\...\\a b.pdf", & 'C:\\...' ya da file:///C:/... biçimleri.
+    Ters bölüler yol ayracıdır, kaçış sayılmaz."""
+    s = s.strip()
+    if s.startswith("&"):  # PowerShell: & 'C:\...'
+        s = s[1:].strip()
+    s = s.strip("'\"").strip()
+    if s.lower().startswith("file:"):
+        p = urllib.parse.urlsplit(s)
+        yol = urllib.parse.unquote(p.path)
+        if p.netloc and p.netloc.lower() != "localhost":  # file://sunucu/paylasim/... → UNC
+            return "\\\\" + p.netloc + yol.replace("/", "\\")
+        if re.match(r"^/[A-Za-z]:", yol):  # /C:/Users/... → C:/Users/...
+            yol = yol[1:]
+        return yol.replace("/", "\\")
+    return os.path.expandvars(s)
 
 
 # ================================================================ ayar ve oturum
@@ -192,11 +219,15 @@ def _jxa(kod: str) -> str:
 
 
 def pano_sayac() -> str:
+    if WINDOWS:
+        return _win_pano_sayac()
     return _jxa('ObjC.import("AppKit"); String($.NSPasteboard.generalPasteboard.changeCount)')
 
 
 def pano_oku() -> dict:
     """Panodaki HTML'i (linkler için) ve düz metni döndürür."""
+    if WINDOWS:
+        return _win_pano_oku()
     cikti = _jxa(
         'ObjC.import("AppKit"); var pb=$.NSPasteboard.generalPasteboard;'
         'var h=pb.stringForType("public.html"), t=pb.stringForType("public.utf8-plain-text");'
@@ -209,11 +240,21 @@ def pano_oku() -> dict:
 
 
 def panoya_yaz(metin: str):
-    subprocess.run(["pbcopy"], input=metin, text=True)
+    if MAC:
+        subprocess.run(["pbcopy"], input=metin, text=True)
+    elif WINDOWS:
+        _win_panoya_yaz(metin)
+    else:  # Linux: varsa wl-copy ya da xclip
+        for komut in (["wl-copy"], ["xclip", "-selection", "clipboard"]):
+            if shutil.which(komut[0]):
+                subprocess.run(komut, input=metin, text=True, encoding="utf-8")
+                return
 
 
 def pdf_metni(yol: pathlib.Path) -> str:
     """LinkedIn'in 'PDF olarak kaydet' çıktısını macOS PDFKit ile yerelde metne çevirir."""
+    if not MAC:
+        return _pdf_metni_pypdf(yol)
     kod = (
         'ObjC.import("PDFKit"); var d=$.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath('
         + json.dumps(str(yol)) + ')); d.isNil() ? "" : d.string.js'
@@ -225,11 +266,14 @@ TEXTUTIL_UZANTILARI = {".docx", ".doc", ".rtf", ".odt", ".html", ".htm", ".webar
 
 
 def belge_metni(yol: pathlib.Path) -> str:
-    """PDF, Word (docx/doc), RTF, ODT ya da düz metni macOS araçlarıyla yerelde metne çevirir."""
+    """PDF, Word (docx/doc), RTF, ODT ya da düz metni yerelde metne çevirir (macOS'ta textutil/PDFKit,
+    diğer sistemlerde Python: pypdf, zipfile + XML)."""
     uzanti = yol.suffix.lower()
     if uzanti == ".pdf":
         return pdf_metni(yol)
     if uzanti in TEXTUTIL_UZANTILARI:
+        if not MAC:
+            return yerel_belge_metni(yol)
         r = subprocess.run(["textutil", "-convert", "txt", "-stdout", str(yol)], capture_output=True, text=True)
         return r.stdout
     if uzanti == ".pages":
@@ -244,6 +288,364 @@ def profil_dosyasi_oku(yol: pathlib.Path, ne: str = "Profil") -> str:
     if len(metin.strip()) < 200:
         raise MotorHatasi(f"{ne} metni çok kısa ya da okunamadı. Başka bir biçimde (PDF ya da Word) dene.")
     return metin
+
+
+# ================================================================ Windows: pano (ctypes, ek bağımlılık yok)
+
+CF_UNICODETEXT = 13
+GMEM_MOVEABLE = 0x0002
+
+
+def cf_html_ayikla(veri: bytes) -> str:
+    """Windows panosundaki "HTML Format" (CF_HTML) verisinden HTML'i çıkarır.
+
+    Veri UTF-8 baytlarıdır; başında "Version:0.9\\r\\nStartHTML:...\\r\\nEndHTML:..." başlığı olur ve bu sayılar
+    karakter değil BAYT konumudur. Önce StartHTML–EndHTML, olmazsa StartFragment–EndFragment, o da olmazsa
+    başlıktan sonraki her şey alınır."""
+    veri = bytes(veri).split(b"\0", 1)[0]
+    bas_m = re.search(rb"<", veri)
+    baslik = veri[: bas_m.start()] if bas_m else veri
+    deger = {}
+    for anahtar, sayi in re.findall(rb"(StartHTML|EndHTML|StartFragment|EndFragment):\s*(-?\d+)", baslik):
+        deger[anahtar.decode()] = int(sayi)
+    for bas_ad, son_ad in (("StartHTML", "EndHTML"), ("StartFragment", "EndFragment")):
+        bas, son = deger.get(bas_ad, -1), deger.get(son_ad, -1)
+        if 0 <= bas < son <= len(veri):
+            return veri[bas:son].decode("utf-8", errors="replace")
+    return (veri[bas_m.start():] if bas_m else b"").decode("utf-8", errors="replace")
+
+
+_WIN = None
+
+
+def _win32():
+    """user32/kernel32 işlevleri; 64 bit için tutamaçlar c_void_p. Ayrı WinDLL nesneleri kullanılır ki
+    Textual'ın kendi ctypes tanımlarıyla çakışmasın."""
+    global _WIN
+    if _WIN is None:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.WinDLL("user32", use_last_error=True)
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        tanim = [
+            (u.GetClipboardSequenceNumber, [], wintypes.DWORD),
+            (u.OpenClipboard, [wintypes.HWND], wintypes.BOOL),
+            (u.CloseClipboard, [], wintypes.BOOL),
+            (u.EmptyClipboard, [], wintypes.BOOL),
+            (u.RegisterClipboardFormatW, [wintypes.LPCWSTR], wintypes.UINT),
+            (u.GetClipboardData, [wintypes.UINT], wintypes.HANDLE),
+            (u.SetClipboardData, [wintypes.UINT, wintypes.HANDLE], wintypes.HANDLE),
+            (k.GlobalLock, [wintypes.HGLOBAL], ctypes.c_void_p),
+            (k.GlobalUnlock, [wintypes.HGLOBAL], wintypes.BOOL),
+            (k.GlobalSize, [wintypes.HGLOBAL], ctypes.c_size_t),
+            (k.GlobalAlloc, [wintypes.UINT, ctypes.c_size_t], wintypes.HGLOBAL),
+            (k.GlobalFree, [wintypes.HGLOBAL], wintypes.HGLOBAL),
+        ]
+        for islev, argumanlar, donus in tanim:
+            islev.argtypes, islev.restype = argumanlar, donus
+        _WIN = (ctypes, u, k)
+    return _WIN
+
+
+def _win_pano_ac(u) -> bool:
+    for _ in range(10):  # pano başka bir uygulamada açık olabilir
+        if u.OpenClipboard(None):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _win_pano_sayac() -> str:
+    try:
+        _, u, _ = _win32()
+        return str(u.GetClipboardSequenceNumber())
+    except OSError:
+        return ""
+
+
+def _win_bellek(ctypes, k, tutamac) -> bytes:
+    if not tutamac:
+        return b""
+    p = k.GlobalLock(tutamac)
+    if not p:
+        return b""
+    try:
+        return ctypes.string_at(p, k.GlobalSize(tutamac))
+    finally:
+        k.GlobalUnlock(tutamac)
+
+
+def _win_pano_oku() -> dict:
+    sonuc = {"html": "", "text": ""}
+    try:
+        ctypes, u, k = _win32()
+        if not _win_pano_ac(u):
+            return sonuc
+        try:
+            bicim = u.RegisterClipboardFormatW("HTML Format")
+            if bicim:
+                ham = _win_bellek(ctypes, k, u.GetClipboardData(bicim))
+                if ham:
+                    sonuc["html"] = cf_html_ayikla(ham)
+            ham = _win_bellek(ctypes, k, u.GetClipboardData(CF_UNICODETEXT))
+            if ham:
+                sonuc["text"] = ham.decode("utf-16-le", errors="replace").split("\0", 1)[0]
+        finally:
+            u.CloseClipboard()
+    except OSError:
+        pass
+    return sonuc
+
+
+def _win_panoya_yaz(metin: str):
+    try:
+        ctypes, u, k = _win32()
+        veri = (metin.replace("\r\n", "\n").replace("\n", "\r\n") + "\0").encode("utf-16-le")
+        tutamac = k.GlobalAlloc(GMEM_MOVEABLE, len(veri))
+        if not tutamac:
+            return
+        p = k.GlobalLock(tutamac)
+        if not p:
+            k.GlobalFree(tutamac)
+            return
+        ctypes.memmove(p, veri, len(veri))
+        k.GlobalUnlock(tutamac)
+        if not _win_pano_ac(u):
+            k.GlobalFree(tutamac)
+            return
+        try:
+            u.EmptyClipboard()
+            if not u.SetClipboardData(CF_UNICODETEXT, tutamac):  # başarılıysa bellek artık panonun
+                k.GlobalFree(tutamac)
+        finally:
+            u.CloseClipboard()
+    except OSError:
+        pass
+
+
+# ================================================================ macOS dışı: PDF ve belgeler
+
+def _pdf_metni_pypdf(yol: pathlib.Path) -> str:
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise MotorHatasi("PDF okuyucu (pypdf) kurulu değil. Ağ Süzgeci'ni yeniden kur ya da profilini Word olarak ver.")
+    try:
+        okuyucu = PdfReader(str(yol))
+        if okuyucu.is_encrypted:
+            okuyucu.decrypt("")
+        return "\n".join((sayfa.extract_text() or "") for sayfa in okuyucu.pages)
+    except Exception as e:  # bozuk, şifreli ya da okunamayan PDF
+        raise MotorHatasi(f"PDF okunamadı ({yol.name}): {kisalt(str(e), 160)}. "
+                          "PDF'i yeniden indir ya da Word olarak kaydedip dene.")
+
+
+def _xml_ad(etiket) -> str:
+    return etiket.rsplit("}", 1)[-1] if isinstance(etiket, str) else ""
+
+
+_DOCX_ATLA = {"pPr", "rPr", "tblPr", "tblGrid", "trPr", "tcPr", "sectPr", "del", "Fallback", "instrText", "delText"}
+
+
+def _docx_yuru(el, parca: list):
+    ad = _xml_ad(el.tag)
+    if ad in _DOCX_ATLA:
+        return
+    if ad == "t":
+        parca.append(el.text or "")
+    elif ad == "tab":
+        parca.append("\t")
+    elif ad in ("br", "cr"):
+        parca.append("\n")
+    elif ad == "noBreakHyphen":
+        parca.append("-")
+    for alt in el:
+        _docx_yuru(alt, parca)
+    if ad == "p":
+        parca.append("\n")
+
+
+def docx_metni(yol: pathlib.Path) -> str:
+    with zipfile.ZipFile(yol) as z:
+        kok = ElementTree.fromstring(z.read("word/document.xml"))
+    parca: list[str] = []
+    _docx_yuru(kok, parca)
+    return "".join(parca)
+
+
+_ODT_ATLA = {"annotation", "tracked-changes", "note-citation"}
+
+
+def _odt_yuru(el, parca: list):
+    ad = _xml_ad(el.tag)
+    if ad in _ODT_ATLA:
+        pass
+    elif ad == "s":
+        c = next((v for a, v in el.attrib.items() if _xml_ad(a) == "c"), "1")
+        parca.append(" " * (int(c) if c.isdigit() else 1))
+    elif ad == "tab":
+        parca.append("\t")
+    elif ad == "line-break":
+        parca.append("\n")
+    else:
+        if el.text:
+            parca.append(el.text)
+        for alt in el:
+            _odt_yuru(alt, parca)
+        if ad in ("p", "h"):
+            parca.append("\n")
+    if el.tail:
+        parca.append(el.tail)
+
+
+def odt_metni(yol: pathlib.Path) -> str:
+    with zipfile.ZipFile(yol) as z:
+        kok = ElementTree.fromstring(z.read("content.xml"))
+    govde = next((el for el in kok.iter() if _xml_ad(el.tag) == "body"), kok)
+    parca: list[str] = []
+    for alt in govde:  # gövdenin kendi boşlukları alınmaz
+        _odt_yuru(alt, parca)
+    return "".join(parca)
+
+
+_RTF_BELIRTEC = re.compile(r"\\([a-z]{1,32})(-?\d{1,10})?[ ]?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|(.)",
+                           re.I | re.S)
+_RTF_HEDEF_ATLA = {
+    "aftncn", "aftnsep", "aftnsepc", "annotation", "atnauthor", "atndate", "atnicn", "atnid", "atnparent", "atnref",
+    "atntime", "atrfend", "atrfstart", "author", "background", "bkmkend", "bkmkstart", "blipuid", "buptim", "category",
+    "colorschememapping", "colortbl", "comment", "company", "creatim", "datafield", "datastore", "defchp", "defpap",
+    "do", "doccomm", "docvar", "dptxbxtext", "ebcend", "ebcstart", "factoidname", "falt", "fchars", "ffdeftext",
+    "ffentrymcr", "ffexitmcr", "ffformat", "ffhelptext", "ffl", "ffname", "ffstattext", "file", "filetbl", "fldinst",
+    "fldtype", "fname", "fontemb", "fontfile", "fonttbl", "footer", "footerf", "footerl", "footerr", "footnote",
+    "formfield", "ftncn", "ftnsep", "ftnsepc", "g", "generator", "gridtbl", "header", "headerf", "headerl", "headerr",
+    "hl", "hlfr", "hlinkbase", "hlloc", "hlsrc", "hsv", "htmltag", "info", "keycode", "keywords", "latentstyles",
+    "lchars", "levelnumbers", "leveltext", "lfolevel", "linkval", "list", "listlevel", "listname", "listoverride",
+    "listoverridetable", "listpicture", "liststylename", "listtable", "listtext", "lsdlockedexcept", "macc", "maccPr",
+    "mailmerge", "maln", "malnScr", "manager", "margPr", "mbar", "mbarPr", "mbaseJc", "mbegChr", "mborderBox",
+    "mborderBoxPr", "mbox", "mboxPr", "mchr", "mcount", "mctrlPr", "md", "mdeg", "mdegHide", "mden", "mdiff", "mdPr",
+    "me", "mendChr", "meqArr", "meqArrPr", "mf", "mfName", "mfPr", "mfunc", "mfuncPr", "mgroupChr", "mgroupChrPr",
+    "mgrow", "mhideBot", "mhideLeft", "mhideRight", "mhideTop", "mhtmltag", "mlim", "mlimloc", "mlimlow",
+    "mlimlowPr", "mlimupp", "mlimuppPr", "mm", "mmaddfieldname", "mmath", "mmathPict", "mmathPr", "mmaxdist", "mmc",
+    "mmcJc", "mmconnectstr", "mmconnectstrdata", "mmcPr", "mmcs", "mmdatasource", "mmheadersource", "mmmailsubject",
+    "mmodso", "mmodsofilter", "mmodsofldmpdata", "mmodsomappedname", "mmodsoname", "mmodsorecipdata", "mmodsosort",
+    "mmodsosrc", "mmodsotable", "mmodsoudl", "mmodsoudldata", "mmodsouniquetag", "mmPr", "mmquery", "mmr", "mnary",
+    "mnaryPr", "mnoBreak", "mnum", "mobjDist", "moMath", "moMathPara", "moMathParaPr", "mopEmu", "mphant", "mphantPr",
+    "mplcHide", "mpos", "mr", "mrad", "mradPr", "mrPr", "msepChr", "mshow", "mshp", "msPre", "msPrePr", "msSub",
+    "msSubPr", "msSubSup", "msSubSupPr", "msSup", "msSupPr", "mstrikeBLTR", "mstrikeH", "mstrikeTLBR", "mstrikeV",
+    "msub", "msubHide", "msup", "msupHide", "mtransp", "mtype", "mvertJc", "mvfmf", "mvfml", "mvtof", "mvtol",
+    "mzeroAsc", "mzeroDesc", "mzeroWid", "nesttableprops", "nextfile", "nonesttables", "objalias", "objclass",
+    "objdata", "object", "objname", "objsect", "objtime", "oldcprops", "oldpprops", "oldsprops", "oldtprops",
+    "oleclsid", "operator", "panose", "password", "passwordhash", "pgp", "pgptbl", "picprop", "pict", "pn", "pnseclvl",
+    "pntext", "pntxta", "pntxtb", "printim", "private", "propname", "protend", "protstart", "protusertbl", "pxe",
+    "result", "revtbl", "revtim", "rsidtbl", "rxe", "shp", "shpgrp", "shpinst", "shppict", "shprslt", "shptxt",
+    "sn", "sp", "staticval", "stylesheet", "subject", "sv", "svb", "tc", "template", "themedata", "title", "txe", "ud",
+    "upr", "userprops", "wgrffmtfilter", "windowcaption", "writereservation", "writereservhash", "xe", "xform",
+    "xmlattrname", "xmlattrvalue", "xmlclose", "xmlname", "xmlnstbl", "xmlopen",
+}
+_RTF_OZEL = {"par": "\n", "sect": "\n\n", "page": "\n\n", "line": "\n", "tab": "\t", "row": "\n", "cell": "\t",
+             "nestcell": "\t", "nestrow": "\n", "emdash": "\u2014", "endash": "\u2013", "emspace": " ",
+             "enspace": " ", "qmspace": " ", "bullet": "\u2022", "lquote": "\u2018", "rquote": "\u2019",
+             "ldblquote": "\u201c", "rdblquote": "\u201d"}
+
+
+def rtf_metni(rtf: str) -> str:
+    """RTF'yi düz metne çevirir: kontrol sözcükleri ve gizli gruplar atılır; \\uN ve \\'hh (ansicpg kod
+    sayfasıyla, ör. Türkçe için 1254) karakterleri çözülür."""
+    kod = "cp1252"
+    if m := re.search(r"\\ansicpg(\d+)", rtf):
+        try:
+            "".encode(f"cp{m[1]}")
+            kod = f"cp{m[1]}"
+        except LookupError:
+            pass
+    yigin: list[tuple[int, bool]] = []
+    uc, atla, kalan = 1, False, 0  # \uc sayısı, gizli grupta mı, \u sonrası atlanacak yedek karakter
+    cikti: list[str] = []
+    bayt = bytearray()
+
+    def yaz(s: str):
+        if bayt:
+            cikti.append(bayt.decode(kod, errors="replace"))
+            bayt.clear()
+        cikti.append(s)
+
+    for m in _RTF_BELIRTEC.finditer(rtf):
+        sozcuk, arg, onaltilik, sembol, parantez, karakter = m.groups()
+        if parantez:
+            kalan = 0
+            if parantez == "{":
+                yigin.append((uc, atla))
+            elif yigin:
+                uc, atla = yigin.pop()
+        elif sembol:
+            kalan = 0
+            if sembol == "*":
+                atla = True
+            elif atla:
+                pass
+            elif sembol == "~":
+                yaz("\u00a0")
+            elif sembol in "{}\\":
+                yaz(sembol)
+            elif sembol == "_":
+                yaz("-")
+            elif sembol in "\r\n":
+                yaz("\n")
+        elif sozcuk:
+            kalan = 0
+            if sozcuk in _RTF_HEDEF_ATLA:
+                atla = True
+            elif atla:
+                pass
+            elif sozcuk in _RTF_OZEL:
+                yaz(_RTF_OZEL[sozcuk])
+            elif sozcuk == "uc":
+                uc = int(arg or 1)
+            elif sozcuk == "u" and arg:
+                n = int(arg)
+                yaz(chr(n + 0x10000 if n < 0 else n))
+                kalan = uc
+        elif onaltilik:
+            if kalan:
+                kalan -= 1
+            elif not atla:
+                bayt.append(int(onaltilik, 16))
+        elif karakter:
+            if kalan:
+                kalan -= 1
+            elif not atla:
+                yaz(karakter)
+    yaz("")
+    metin = "".join(cikti)
+    return metin.encode("utf-16", "surrogatepass").decode("utf-16", errors="replace")  # \u vekil çiftleri birleşir
+
+
+def html_belge_metni(html: str) -> str:
+    p = _Duzlestir()
+    p.feed(html)
+    ham = re.sub(r" \[\[[^\]]*\]\]", "", "".join(p.parca))  # profil linki işaretleri belgede gerekmez
+    satirlar = [" ".join(s.split()) for s in ham.splitlines()]
+    return "\n".join(s for s in satirlar if s)
+
+
+def yerel_belge_metni(yol: pathlib.Path) -> str:
+    """macOS'taki textutil'in yerine: docx, odt, rtf ve html'i Python ile metne çevirir."""
+    uzanti = yol.suffix.lower()
+    try:
+        if uzanti == ".docx":
+            return docx_metni(yol)
+        if uzanti == ".odt":
+            return odt_metni(yol)
+        if uzanti == ".rtf":
+            return rtf_metni(yol.read_bytes().decode("latin-1"))
+        if uzanti in (".html", ".htm"):
+            return html_belge_metni(yol.read_text(encoding="utf-8", errors="replace"))
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as e:
+        raise MotorHatasi(f"{yol.name} okunamadı ({e}). Dosyayı Word (.docx) ya da PDF olarak yeniden kaydet.")
+    if uzanti == ".doc":
+        raise MotorHatasi("Eski Word (.doc) dosyası bu bilgisayarda okunamıyor. Word'de Farklı Kaydet → "
+                          "Word Belgesi (.docx) ya da PDF seçip o dosyayı ver.")
+    raise MotorHatasi(f"{uzanti} dosyası bu bilgisayarda okunamıyor. PDF ya da Word (.docx) olarak kaydedip dene.")
 
 
 # ================================================================ sayfa metni
@@ -467,9 +869,24 @@ def arama_url(taban: str, sorgu: str) -> str:
 
 def claude_yolu() -> str:
     yol = shutil.which("claude") or str(pathlib.Path.home() / ".local/bin/claude")
+    if WINDOWS and not pathlib.Path(yol).exists():
+        adaylar = [pathlib.Path.home() / ".local/bin/claude.exe",
+                   pathlib.Path(os.environ.get("APPDATA", "")) / "npm/claude.cmd"]
+        yol = str(next((a for a in adaylar if a.is_file()), yol))
     if not pathlib.Path(yol).exists():
+        if WINDOWS:
+            raise MotorHatasi("Claude Code bulunamadı. PowerShell'de kur: irm https://claude.ai/install.ps1 | iex, "
+                              "sonra: claude auth login")
         raise MotorHatasi("Claude Code bulunamadı. Kur: https://claude.com/claude-code, sonra: claude auth login")
     return yol
+
+
+def _surec_ek() -> dict:
+    """Alt süreç ayarları. Windows'ta konsolsuz başlatılır: Claude/Codex, Textual'ın kullandığı konsolun
+    kipini değiştiremesin."""
+    if WINDOWS:
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}
 
 
 def _env() -> dict:
@@ -482,7 +899,8 @@ def _env() -> dict:
 def claude_durum() -> dict:
     """{'acik': bool, 'yontem': str, 'abonelik': str} ya da hata."""
     try:
-        r = subprocess.run([claude_yolu(), "auth", "status"], capture_output=True, text=True, timeout=30, env=_env())
+        r = subprocess.run([claude_yolu(), "auth", "status"], capture_output=True, text=True, timeout=30, env=_env(),
+                           encoding="utf-8", errors="replace", **_surec_ek())
         d = json.loads(r.stdout)
         return {"acik": bool(d.get("loggedIn")), "yontem": d.get("authMethod", "?"), "abonelik": d.get("subscriptionType", "?")}
     except (MotorHatasi, json.JSONDecodeError, subprocess.TimeoutExpired) as e:
@@ -505,7 +923,8 @@ def claude_cagir(istem: str, sema: dict, ayar: dict) -> dict:
         "--effort", ayar["efor"],
     ]
     try:
-        r = subprocess.run(komut, input=istem, capture_output=True, text=True, env=_env(), timeout=1200, cwd=VERI)
+        r = subprocess.run(komut, input=istem, capture_output=True, text=True, env=_env(), timeout=1200, cwd=VERI,
+                           encoding="utf-8", errors="replace", **_surec_ek())
     except subprocess.TimeoutExpired:
         raise MotorHatasi("Claude 20 dakikada yanıt vermedi. Ayarlar'dan eforu düşürüp tekrar dene.")
     try:
@@ -531,9 +950,16 @@ def claude_cagir(istem: str, sema: dict, ayar: dict) -> dict:
 def codex_yolu() -> str:
     adaylar = [shutil.which("codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex",
                str(pathlib.Path.home() / ".local/bin/codex"), str(pathlib.Path.home() / ".npm-global/bin/codex")]
+    if WINDOWS:  # shutil.which PATHEXT'e bakar (codex.cmd, codex.exe); PATH'e eklenmemiş kurulumlar için:
+        ev, appdata = pathlib.Path.home(), os.environ.get("APPDATA", "")
+        adaylar = [shutil.which("codex"), str(pathlib.Path(appdata) / "npm/codex.cmd") if appdata else "",
+                   str(ev / ".local/bin/codex.exe"), str(ev / ".npm-global/codex.cmd"),
+                   str(ev / "scoop/shims/codex.exe")]
     for yol in adaylar:
         if yol and pathlib.Path(yol).exists():
             return yol
+    if WINDOWS:
+        raise MotorHatasi("Codex CLI bulunamadı. Kur: npm i -g @openai/codex, sonra: codex login")
     raise MotorHatasi("Codex CLI bulunamadı. Kur: brew install --cask codex (ya da npm i -g @openai/codex), "
                       "sonra: codex login")
 
@@ -548,7 +974,8 @@ def _codex_env() -> dict:
 def codex_durum() -> dict:
     try:
         r = subprocess.run([codex_yolu(), "login", "status"], capture_output=True, text=True, timeout=30,
-                           env=_codex_env(), cwd=tempfile.gettempdir())
+                           env=_codex_env(), cwd=tempfile.gettempdir(), encoding="utf-8", errors="replace",
+                           **_surec_ek())
         satir = (r.stdout or r.stderr).strip().splitlines()
         yontem = satir[-1] if satir else "?"
         return {"acik": r.returncode == 0, "yontem": yontem, "abonelik": "ChatGPT" if "chatgpt" in yontem.lower() else "?"}
@@ -589,7 +1016,8 @@ def codex_cagir(istem: str, sema: dict, ayar: dict) -> dict:
         komut.append("-")
         girdi = (SISTEM + "\nHiçbir araç kullanma, dosya okuma, komut çalıştırma; yalnızca istenen JSON'u döndür.\n\n" + istem)
         try:
-            r = subprocess.run(komut, input=girdi, capture_output=True, text=True, env=_codex_env(), timeout=1200, cwd=bos)
+            r = subprocess.run(komut, input=girdi, capture_output=True, text=True, env=_codex_env(), timeout=1200, cwd=bos,
+                               encoding="utf-8", errors="replace", **_surec_ek())
         except subprocess.TimeoutExpired:
             raise MotorHatasi("ChatGPT 20 dakikada yanıt vermedi. Ayarlar'dan eforu düşürüp tekrar dene.")
         metin = cikti_yolu.read_text(encoding="utf-8").strip() if cikti_yolu.exists() else ""

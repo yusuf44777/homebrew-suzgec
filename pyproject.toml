@@ -8,7 +8,10 @@ dynamic = ["version"]
 description = "Ağ Süzgeci: bir tanıdığının LinkedIn ağında sana uygun kişileri bulan terminal aracı (Claude Code ile)"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["textual>=8,<9"]
+dependencies = [
+    "textual>=8,<9",
+    "pypdf>=4; sys_platform != 'darwin'",  # macOS PDFKit kullanır; Windows/Linux'ta PDF okumak için
+]
 
 [project.scripts]
 suzgec = "suzgec.app:main"

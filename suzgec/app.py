@@ -906,7 +906,7 @@ class AgSuzgeci(App):
         for tablo, kolonlar in (
             ("#tema-tablo", [("", "a"), ("Tema", "ad"), ("Sorgu", "sorgu"), ("Neden", "neden")]),
             ("#arama-tablo", [("", "aktif"), ("Arama", "ad"), ("Sayfa", "sayfa"), ("Profil linki", "link"), ("Durum", "durum")]),
-            ("#sonuc-tablo", [("✓", "sec"), ("Puan", "puan"), ("Ad Soyad", "ad"), ("Başlık", "baslik"), ("Tip", "tip"), ("Ağ", "ortak"), ("Diğer", "diger")]),
+            ("#sonuc-tablo", [("✓", "sec"), ("Puan", "puan"), ("Ad Soyad", "ad"), ("Ağ", "ortak"), ("Tip", "tip"), ("Diğer", "diger"), ("Başlık", "baslik")]),
         ):
             t = self.query_one(tablo, DataTable)
             for etiket, anahtar in kolonlar:
@@ -1637,10 +1637,10 @@ class AgSuzgeci(App):
             puan_stil = "bold green" if k["puan"] >= 80 else "yellow" if k["puan"] >= 60 else "dim"
             t.add_row(Text("✓", style="bold green") if sec else Text("·", style="dim"),
                       Text(str(k["puan"]), style=puan_stil), Text(k["ad_soyad"], style="bold" if sec else ""),
-                      Text(m.kisalt(k["baslik"], 26)),
-                      Text(m.TIP_KISA.get(k.get("tip", ""), ""), style="cyan"),
                       self._ortak_hucre(k),
+                      Text(m.TIP_KISA.get(k.get("tip", ""), ""), style="cyan"),
                       Text(f"{diger}{' ⚠' if diger >= limit else ''}" if diger else "", style="yellow"),
+                      Text(m.kisalt(k["baslik"], 40)),
                       key=k["anahtar"])
         if t.row_count:
             t.move_cursor(row=min(eski, t.row_count - 1))
@@ -1681,7 +1681,7 @@ class AgSuzgeci(App):
     def secim_sayac_ciz(self):
         n, ust = len(self.durum["secili"]), self.ayar["max_secim"]
         self.query_one("#secim-sayac", Static).update(
-            Text(f"Seçili: {n}/{ust}  ·  Boşluk: seç · O: profili aç · D: doğrula · ↑↓: gez",
+            Text(f"Seçili: {n}/{ust}",
                  style="green" if n else ""))
 
     def _imlecteki_kisi(self) -> dict | None:
